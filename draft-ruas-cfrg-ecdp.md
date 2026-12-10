@@ -133,6 +133,11 @@ The following notation is used:
 * String literals in double quotes, such as `"ECDP-v1-node-id"`, denote
   their ASCII encoding, without any terminating byte.
 
+* In structures, `T name[n]` denotes `n` consecutive values of type `T`
+  (`n` bytes when `T` is `opaque`). A length expression may refer to
+  earlier fields of the same structure and to `body_length`. Structures
+  are encoded as the concatenation of their fields, with no padding.
+
 * To "reject" a message means: discard it, do not change any state, and
   do not send any response.
 
@@ -377,7 +382,7 @@ struct {
 The Envelope Header is the first 45 bytes of a Sealed Message: the Outer
 Header, `receiver`, `prekey_kind` and `prekey_id`.
 
-`body_length` MUST be at least `37 + Nenc + Nt + 46 + Nik + Nsig`.
+`body_length` MUST be at least `37 + Nenc + Nt + 45 + Nik + Nsig`.
 
 ## Inner Message {#inner}
 
@@ -420,7 +425,7 @@ bound to the recipient and to this particular encryption: a recipient
 cannot re-encrypt a signed Inner Message to a third party and present it
 as sent by the original sender.
 
-The size of an Inner Message is `46 + Nik + content_length + Nsig`.
+The size of an Inner Message is `45 + Nik + content_length + Nsig`.
 
 The contents are:
 
@@ -453,7 +458,8 @@ struct {
 
 `body_length` MUST be `Nik + 2 + (count + 1) * (13 + Npk + Nsig)`.
 `signed_prekey` MUST have kind 0x01 and every element of
-`one_time_prekeys` MUST have kind 0x02.
+`one_time_prekeys` MUST have kind 0x02. A relay MUST reject a Publish
+that does not meet these rules.
 
 ## Fetch (0x03) {#fetch}
 
@@ -510,8 +516,9 @@ Inner Message a node sends MUST be strictly greater than the `sequence`
 of every Inner Message it previously sent with the same identity key,
 including across restarts. A node can meet this requirement by
 persisting its counter, or by deriving it from a clock that never goes
-backwards. A node whose counter reaches 2^64 - 1 MUST generate a new
-identity key pair.
+backwards. A node MUST NOT send a `sequence` greater than 2^64 - 1;
+after sending the value 2^64 - 1, it MUST generate a new identity key
+pair before sending again.
 
 # Node State
 
@@ -528,6 +535,10 @@ For each supported suite, a node holds:
   the peer's identity public key and `last_sequence`, the `sequence` of
   the last Inner Message accepted from that peer.
 
+A node MUST NOT delete a peer record or decrease its `last_sequence`,
+including across restarts: replay protection ({{security}}) depends on
+it.
+
 # Receiving a Sealed Message {#receiving}
 
 A node processing a received byte string `M` MUST perform the following
@@ -537,10 +548,11 @@ message and stops.
 1. If `M` is shorter than 8 bytes, or its Outer Header is not valid
    ({{header}}), reject.
 
-2. If `type` is not 0x01, process the message as specified in
-   {{bundles}} instead.
+2. If `type` is 0x04, process the message as a Bundle
+   ({{processing-bundle}}) instead. Otherwise, if `type` is not 0x01,
+   reject.
 
-3. If `body_length` is less than `37 + Nenc + Nt + 46 + Nik + Nsig`,
+3. If `body_length` is less than `37 + Nenc + Nt + 45 + Nik + Nsig`,
    reject. Parse the Sealed Message.
 
 4. If `receiver` is not the node's own Node Identifier for `suite`,
@@ -552,9 +564,10 @@ message and stops.
 6. Compute `info` and `aad` and decrypt the Inner Message with
    `OpenBase` ({{encryption}}). If decryption fails, reject.
 
-7. Parse the Inner Message. If `content_type` is not 0x01, 0x02 or
-   0x03, if the Inner Message length is not
-   `46 + Nik + content_length + Nsig`, or if `content_length` does not
+7. If the plaintext is shorter than `45 + Nik + Nsig` bytes, reject.
+   Parse the Inner Message. If `content_type` is not 0x01, 0x02 or
+   0x03, if the plaintext length is not
+   `45 + Nik + content_length + Nsig`, or if `content_length` does not
    meet the constraint of `content_type`, reject.
 
 8. If `sender` is not `SHA256("ECDP-v1-node-id" || 0x00 ||
@@ -585,8 +598,8 @@ A node changes its state only in step 12. A rejected message therefore
 never changes the state, and each Inner Message is accepted at most once
 ({{security}}).
 
-Since a Node Identifier is the hash of the identity public key, an
-existing peer record always contains the same identity public key as
+Since a Node Identifier is the hash of the identity public key, and
+assuming that SHA-256 is collision resistant, an existing peer record always contains the same identity public key as
 any later accepted message from that peer.
 
 # Relays and Prekey Distribution {#bundles}
@@ -598,31 +611,40 @@ not trusted for any security property of ECDP.
 
 On receiving a Publish message, a relay MUST compute `NodeID` from
 `suite` and `ik`, and MUST discard every Prekey Record that is not valid
-for that `ik` and `NodeID`. It stores the valid signed prekey if its
-`not_after` is later than that of the signed prekey it currently stores
-for that node, and stores the valid one-time prekeys whose
-`prekey_id` it has never stored for that node before.
+for that `ik` and `NodeID`. It then stores `ik` for that node. It
+stores the valid signed prekey if it stores no signed prekey for that
+node, or if its `not_after` is later than that of the signed prekey it
+currently stores for that node. It then processes the valid one-time
+prekeys in order, storing each one whose `prekey_id` it has not stored
+for that node before, including earlier in the same Publish.
 
 On receiving a Fetch message for a Node Identifier and suite for which
 it stores a signed prekey, a relay answers with a Bundle containing the
 identity public key, the signed prekey and, if it has one, a one-time
 prekey. A relay MUST remove a one-time prekey from its storage when it
 includes it in a Bundle, and MUST NOT include the same one-time prekey
-in two Bundles. A relay that stores no signed prekey for that node does
-not answer.
+in two Bundles. A relay MUST NOT include in a Bundle a Prekey Record
+whose `not_after` is not greater than now, and SHOULD delete such
+records; it MAY forget the `prekey_id` of a one-time prekey after its
+`not_after`. A relay that stores no unexpired signed prekey for that
+node does not answer.
 
 A relay forwards each Sealed Message towards the node identified by its
 `receiver`. It MAY store Sealed Messages for nodes that are offline. A
 relay MUST NOT modify a message.
 
-## Processing a Bundle
+## Processing a Bundle {#processing-bundle}
 
-A node that receives a Bundle in answer to a Fetch for Node Identifier
-`N` and suite `X` MUST reject it unless its `suite` is `X`,
-`SHA256("ECDP-v1-node-id" || 0x00 ||
-uint8(suite) || ik)` equals `N`, the signed prekey is a valid Prekey
-Record of kind 0x01, and the one-time prekey, if present, is a valid
-Prekey Record of kind 0x02 ({{prekeys}}).
+A Bundle answers the Fetch for Node Identifier
+`N = SHA256("ECDP-v1-node-id" || 0x00 || uint8(suite) || ik)` and suite
+`suite`, where `suite` and `ik` are those of the Bundle. A Fetch is
+outstanding from when the node sends it until a Bundle answering it is
+accepted; a rejected Bundle does not change this.
+
+A node MUST reject a Bundle unless it answers an outstanding Fetch, its
+signed prekey is a valid Prekey Record of kind 0x01, and its one-time
+prekey, if present, is a valid Prekey Record of kind 0x02
+({{prekeys}}).
 
 ## Sending a Sealed Message
 
@@ -642,7 +664,7 @@ until its `not_after`.
 
 # Message Exchanges
 
-* A node answers a Data Request with a Data message whose `data_id` is
+* A node SHOULD answer a Data Request with a Data message whose `data_id` is
   the requested identifier, or with an Acknowledgment with status Not
   Found.
 

@@ -1,0 +1,6 @@
+name = "ecdp"
+version = "0.1.0"
+defaultTargets = ["Ecdp"]
+
+[[lean_lib]]
+name = "Ecdp"
