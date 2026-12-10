@@ -1277,7 +1277,8 @@ These follow from the rules, and the spec says so; each has a theorem.
 * Resource limits of a relay (rate limits on Retirement messages and on
   storage) are implementation policy and are not modelled: the relay model
   accepts every valid message.
-* How relays find each other and route is outside the scope of the spec.
+* Relays do not exchange messages with each other; a sender reaches a
+  recipient's relays through its relay list (`Pqsm/Retrieval.lean`).
 * Round thirteen: the node's closing of a connection is the event
   `ConnEv.close`; the relay keeps the waiting batch of a closed connection
   (no Ack). `T14_earlier_before_later` is about one relay run after the

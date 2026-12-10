@@ -499,9 +499,11 @@ processes (`tests/e2e/e2e.sh`).
 | Security: SHOULD send the Retirement message to relays as well as peers | `agent.cpp` `distribute` | `test_agent` |
 | Security: anonymity network, binding Node Identifiers to identities | deployment and application matters | — |
 
-How relays find each other and route messages is, per the specification,
-outside the scope of the document; this implementation does neither: a
-relay stores what it is given until retrieved.
+Relays do not exchange messages with each other: a sender reaches the
+relays of a recipient through the recipient's relay list (from a Contact
+or a Relay List content), and each relay stores what it is given until
+the recipient retrieves it with the authenticated retrieval of the
+specification (messages 0x07 to 0x0B).
 
 ## Library and tests
 

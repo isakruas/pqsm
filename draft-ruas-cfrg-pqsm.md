@@ -1570,8 +1570,9 @@ transport.
 Implementations MUST accept messages with a `body_length` up to 65535
 bytes, and MAY accept larger ones. A node SHOULD split its one-time
 prekeys over several Publish messages so that each `body_length` is at
-most 65535. How relays discover each other and
-route messages is outside the scope of this document.
+most 65535. Relays do not exchange messages with each other: a sender
+reaches the relays of a recipient through the relay list of that
+recipient ({{node-relays}}).
 
 # Security Considerations {#security}
 
