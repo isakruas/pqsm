@@ -31,6 +31,29 @@ std::unique_ptr<Node> vectorBob(std::vector<Suite> suites) {
   return bob;
 }
 
+Identity trentIdentity(Suite s) {
+  return Identity::fromSeeds(s, testSeed("trent", "ed25519", 32), testSeed("trent", "mldsa65", 32));
+}
+
+Bytes trentRevocation(Suite s) {
+  const Identity id = trentIdentity(s);
+  const NodeId n = computeNodeId(s, id.publicKey());
+  return encodeRevocation(s, RevocationBody{id.publicKey(), id.sign(revocationSignedData(s, n), SignMode::kDeterministic)});
+}
+
+Bytes trentRotation(Suite s, int which) {
+  const Identity id = trentIdentity(s);
+  RotationBody b;
+  b.ik = id.publicKey();
+  b.new_suite = u8(s);
+  const Bytes nn = testSeed("trent-successor", std::to_string(which), 32);
+  std::copy(nn.begin(), nn.end(), b.new_node_id.begin());
+  b.successor = testSeed("trent-successor-field", std::to_string(which), 16);
+  b.signature = id.sign(rotationSignedData(s, computeNodeId(s, b.ik), b.new_suite, b.new_node_id, b.successor),
+                        SignMode::kDeterministic);
+  return encodeRotation(s, b);
+}
+
 namespace {
 
 // Minimal ordered JSON writer.
@@ -119,6 +142,48 @@ void nodeJson(Json& j, const std::string& name, Suite s, const Node& n, const By
   j.close('}');
 }
 
+std::string seedPrefix(Suite s) { return "suite-0" + std::to_string(u8(s)) + "/"; }
+
+// A Rotation of the identity of `old` for suite s to the identity of
+// `successor` for `new_suite`.
+struct RotationVector {
+  std::string successor;
+  Suite new_suite{};
+  NodeId new_node_id{};
+  Bytes message;
+};
+
+RotationVector makeRotationVector(Suite s, Node& old, const std::string& successor_name, Suite new_suite,
+                                  const Node& successor) {
+  Bytes consent = successor.signSuccessorConsent(successor.nodeId(new_suite), s, old.nodeId(s));
+  Bytes msg = old.makeRotation(old.nodeId(s), new_suite, successor.identityKey(new_suite), consent);
+  return {successor_name, new_suite, successor.nodeId(new_suite), std::move(msg)};
+}
+
+// The Rotation with everything that was signed.
+void rotationJson(Json& j, const std::string& key, Suite s, const NodeId& nid, const RotationVector& rv) {
+  RotationBody b = decodeRotationBody(params(s), ByteView(rv.message).subspan(8));
+  if (rotationError(s, b) || !successorVerified(s, b, SuiteSet::all()))
+    throw std::runtime_error("Rotation vector is not valid");
+  const SuccessorBody succ = *decodeSuccessor(b.new_suite, b.successor);
+  j.open(key, '{');
+  j.str("successor_name", rv.successor);
+  j.num("new_suite", b.new_suite);
+  j.hex("new_identity_seed_ed25519", testSeed(rv.successor, seedPrefix(rv.new_suite) + "identity/ed25519", 32));
+  if (params(rv.new_suite).hybrid_signature)
+    j.hex("new_identity_seed_mldsa65", testSeed(rv.successor, seedPrefix(rv.new_suite) + "identity/mldsa65", 32));
+  j.hex("new_identity_public_key", succ.new_ik);
+  j.hex("new_node_id", view(b.new_node_id));
+  j.hex("successor_signed_data", successorSignedData(b.new_suite, b.new_node_id, s, nid));
+  j.hex("new_signature", succ.new_signature);
+  j.hex("successor", b.successor);
+  j.hex("successor_sha256", sha256(b.successor));
+  j.hex("rotation_signed_data", rotationSignedData(s, nid, b.new_suite, b.new_node_id, b.successor));
+  j.hex("signature", b.signature);
+  j.hex("message", rv.message);
+  j.close('}');
+}
+
 }  // namespace
 
 std::string generate(std::vector<SuiteVectors>* out) {
@@ -171,6 +236,8 @@ std::string generate(std::vector<SuiteVectors>* out) {
         throw std::runtime_error("vector rejected at step " + std::to_string(r->step) + ": " + r->reason);
       auto& acc = std::get<Accepted>(res);
       if (acc.content != content || acc.sender != from.nodeId(s)) throw std::runtime_error("delivered content differs");
+      if ((ct == ContentType::kRetirementNotice) != acc.retirement.has_value())
+        throw std::runtime_error("Retirement Notice was not applied");
       msgs.push_back({name, fname, tname, sealed, Bytes(pt->data(), pt->data() + pt->size())});
       return sealed;
     };
@@ -197,6 +264,33 @@ std::string generate(std::vector<SuiteVectors>* out) {
     std::copy(h.begin(), h.end(), ack.message_hash.begin());
     ack.status = 0x00;
     v.sealed_ack = sendAndCheck(*bob, "bob", *alice, "alice", v.bundle_alice, ContentType::kAck, encodeAck(ack), "ack");
+
+    // Retirement of alice's identity. carol is the successor in the same
+    // suite, dave the successor in the other implemented suite.
+    const Suite other = s == Suite::kEd25519_XWing ? Suite::kMlDsa65Ed25519_XWing : Suite::kEd25519_XWing;
+    auto carol = deterministicNode("carol", {s});
+    auto dave = deterministicNode("dave", {other});
+    v.revocation = alice->signRevocation(s);
+    const RotationVector rot = makeRotationVector(s, *alice, "carol", s, *carol);
+    const RotationVector rot_cross = makeRotationVector(s, *alice, "dave", other, *dave);
+    v.rotation = rot.message;
+    v.rotation_cross_suite = rot_cross.message;
+
+    // alice retires with the Rotation to carol: she sends it to the relay
+    // and, with the retired key, to bob in a Retirement Notice.
+    alice->retire(v.rotation);
+    if (!relay.handle(v.rotation).retired) throw std::runtime_error("relay rejected the Rotation");
+    v.sealed_notice_rotation =
+        sendAndCheck(*alice, "alice", *bob, "bob", fetchBundle(*alice, relay, s, bob->nodeId(s)),
+                     ContentType::kRetirementNotice, v.rotation, "retirement_notice_rotation");
+    if (bob->retirementStatus(s, alice->nodeId(s)) != rotatedStatus(decodeRotationBody(params(s), ByteView(v.rotation).subspan(8))))
+      throw std::runtime_error("bob did not record the Rotation");
+    // Later the Revocation that alice signed in advance is sent by carol.
+    v.sealed_notice_revocation =
+        sendAndCheck(*carol, "carol", *bob, "bob", fetchBundle(*carol, relay, s, bob->nodeId(s)),
+                     ContentType::kRetirementNotice, v.revocation, "retirement_notice_revocation");
+    if (bob->retirementStatus(s, alice->nodeId(s)) != revokedStatus())
+      throw std::runtime_error("bob did not record the Revocation");
 
     // Fresh copies of the nodes for the identity/prekey listing (the
     // exchanged ones deleted the used one-time prekeys).
@@ -245,6 +339,21 @@ std::string generate(std::vector<SuiteVectors>* out) {
       j.close('}');
     }
     j.close(']');
+    j.open("retirement", '{');
+    j.str("retired", "alice");
+    j.hex("node_id", view(alice->nodeId(s)));
+    {
+      RevocationBody rb = decodeRevocationBody(p, ByteView(v.revocation).subspan(8));
+      if (revocationError(s, rb)) throw std::runtime_error("Revocation vector is not valid");
+      j.open("revocation", '{');
+      j.hex("revocation_signed_data", revocationSignedData(s, alice->nodeId(s)));
+      j.hex("signature", rb.signature);
+      j.hex("message", v.revocation);
+      j.close('}');
+    }
+    rotationJson(j, "rotation", s, alice->nodeId(s), rot);
+    rotationJson(j, "rotation_cross_suite", s, alice->nodeId(s), rot_cross);
+    j.close('}');
     j.close('}');
     if (out) out->push_back(std::move(v));
   }

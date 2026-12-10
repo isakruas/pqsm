@@ -1,6 +1,10 @@
 #include "pqsm/crypto.hpp"
 
+#include <openssl/aead.h>
 #include <openssl/bytestring.h>
+#include <openssl/evp.h>
+#include <openssl/hkdf.h>
+#include <openssl/digest.h>
 #include <openssl/curve25519.h>
 #include <openssl/hpke.h>
 #include <openssl/mem.h>
@@ -87,6 +91,7 @@ Identity Identity::fromSeeds(Suite s, ByteView ed_seed, ByteView mldsa_seed) {
   ed25519FromSeed(id.ed25519_sk_, ed_pk, ed_seed);
   if (params(s).hybrid_signature) {
     if (mldsa_seed.size() != MLDSA_SEED_BYTES) throw std::invalid_argument("ML-DSA seed must be 32 bytes");
+    id.mldsa_seed_ = SecretBytes(mldsa_seed);
     id.mldsa_sk_.reset(new MLDSA65_private_key);
     if (!MLDSA65_private_key_from_seed(id.mldsa_sk_.get(), mldsa_seed.data(), mldsa_seed.size()))
       throw std::runtime_error("MLDSA65_private_key_from_seed failed");
@@ -116,7 +121,30 @@ Identity Identity::generate(Suite s) {
   return fromSeeds(s, ed.view(), ml.view());
 }
 
+Identity Identity::publicOnly(Suite s, ByteView pk) {
+  if (pk.size() != params(s).Nik) throw std::invalid_argument("identity public key has the wrong length");
+  Identity id;
+  id.suite_ = s;
+  id.pk_.assign(pk.begin(), pk.end());
+  return id;
+}
+
+SecretBytes Identity::exportSeeds() const {
+  if (!hasPrivateKey()) throw std::logic_error("identity private key has been deleted");
+  SecretBytes out(32 + mldsa_seed_.size());
+  std::copy_n(ed25519_sk_.data(), 32, out.data());
+  if (mldsa_seed_.size()) std::copy_n(mldsa_seed_.data(), mldsa_seed_.size(), out.data() + 32);
+  return out;
+}
+
+void Identity::deletePrivateKey() noexcept {
+  ed25519_sk_.wipe();
+  mldsa_seed_.wipe();
+  mldsa_sk_.reset();  // the deleter wipes the key
+}
+
 Bytes Identity::sign(ByteView msg, SignMode mode) const {
+  if (!hasPrivateKey()) throw std::logic_error("identity private key has been deleted");
   Bytes sig;
   if (mldsa_sk_) {
     sig.resize(MLDSA65_SIGNATURE_BYTES);
@@ -284,6 +312,71 @@ std::optional<SecretBytes> openBase(const KemKeyPair& skR, ByteView enc, ByteVie
     return std::nullopt;
   pt.resize(n);
   return std::optional<SecretBytes>(std::move(pt));
+}
+
+// ------------------------------------------------------- storage at rest
+
+SecretBytes scrypt(ByteView password, ByteView salt, unsigned log2_n, std::uint32_t r, std::uint32_t p,
+                   std::size_t out_len) {
+  if (log2_n == 0 || log2_n > 30) throw std::invalid_argument("scrypt: log2(N) out of range");
+  // Memory needed: 128 * r * N bytes, plus 128 * r * p; allow it explicitly.
+  const std::uint64_t n = 1ull << log2_n;
+  const std::size_t max_mem = static_cast<std::size_t>(128ull * r * (n + p) + (1u << 20));
+  SecretBytes out(out_len);
+  if (!EVP_PBE_scrypt(reinterpret_cast<const char*>(password.data()), password.size(), salt.data(), salt.size(), n,
+                      r, p, max_mem, out.data(), out.size()))
+    throw std::runtime_error("EVP_PBE_scrypt failed (parameters or memory)");
+  return out;
+}
+
+SecretBytes hkdfSha256(ByteView ikm, ByteView salt, ByteView info, std::size_t out_len) {
+  SecretBytes out(out_len);
+  if (!HKDF(out.data(), out.size(), EVP_sha256(), ikm.data(), ikm.size(), salt.data(), salt.size(), info.data(),
+            info.size()))
+    throw std::runtime_error("HKDF failed");
+  return out;
+}
+
+namespace {
+struct AeadCtx {
+  EVP_AEAD_CTX ctx;
+  explicit AeadCtx(ByteView key) {
+    if (key.size() != kAeadKeyLen) throw std::invalid_argument("AEAD key must be 32 bytes");
+    if (!EVP_AEAD_CTX_init(&ctx, EVP_aead_xchacha20_poly1305(), key.data(), key.size(), kAeadTagLen, nullptr))
+      throw std::runtime_error("EVP_AEAD_CTX_init failed");
+  }
+  ~AeadCtx() { EVP_AEAD_CTX_cleanup(&ctx); }
+  AeadCtx(const AeadCtx&) = delete;
+  AeadCtx& operator=(const AeadCtx&) = delete;
+};
+}  // namespace
+
+Bytes aeadSeal(ByteView key, ByteView nonce, ByteView aad, ByteView pt) {
+  if (nonce.size() != kAeadNonceLen) throw std::invalid_argument("AEAD nonce must be 24 bytes");
+  AeadCtx c(key);
+  Bytes out(pt.size() + kAeadTagLen);
+  std::size_t n = 0;
+  if (!EVP_AEAD_CTX_seal(&c.ctx, out.data(), &n, out.size(), nonce.data(), nonce.size(), pt.data(), pt.size(),
+                         aad.data(), aad.size()))
+    throw std::runtime_error("EVP_AEAD_CTX_seal failed");
+  out.resize(n);
+  return out;
+}
+
+std::optional<SecretBytes> aeadOpen(ByteView key, ByteView nonce, ByteView aad, ByteView ct) {
+  if (nonce.size() != kAeadNonceLen || ct.size() < kAeadTagLen) return std::nullopt;
+  AeadCtx c(key);
+  SecretBytes out(ct.size());
+  std::size_t n = 0;
+  if (!EVP_AEAD_CTX_open(&c.ctx, out.data(), &n, out.size(), nonce.data(), nonce.size(), ct.data(), ct.size(),
+                         aad.data(), aad.size()))
+    return std::nullopt;
+  out.resize(n);
+  return std::optional<SecretBytes>(std::move(out));
+}
+
+bool constantTimeEqual(ByteView a, ByteView b) {
+  return a.size() == b.size() && CRYPTO_memcmp(a.data(), b.data(), a.size()) == 0;
 }
 
 }  // namespace pqsm

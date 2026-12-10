@@ -28,7 +28,22 @@ struct SuiteVectors {
   Bytes publish_alice, publish_bob;
   Bytes bundle_bob_1, bundle_bob_2, bundle_alice;
   Bytes sealed_data, sealed_request, sealed_ack;
+  // Retirement of alice's identity: a Revocation, a Rotation to carol (same
+  // suite) and a Rotation to dave (the other implemented suite).
+  Bytes revocation, rotation, rotation_cross_suite;
+  // Retirement Notices to bob: alice's Rotation to carol, sent by alice, and
+  // then alice's Revocation, sent by carol.
+  Bytes sealed_notice_rotation, sealed_notice_revocation;
 };
+
+// "trent", used by the fuzz target: a deterministic identity, its
+// Revocation, and two Rotations that conflict (`which` = 0 or 1). The
+// Rotations name a successor whose `successor` field is not a valid
+// Successor structure: they are valid all the same, with a successor that is
+// not verified.
+Identity trentIdentity(Suite s);
+Bytes trentRevocation(Suite s);
+Bytes trentRotation(Suite s, int which);
 
 // Runs the deterministic exchange for every implemented suite, checks that
 // every message is accepted by its recipient (throws otherwise), and returns

@@ -96,7 +96,7 @@ theorem T6_peer_ik_consistent (hInj : NodeIdInjective C)
   obtain ⟨hA, rfl⟩ := receive_iff.mp h
   refine ⟨?_, ?_⟩
   · intro S r hr
-    simp only [acceptState, updatePeers] at hr ⊢
+    simp only [acceptState_peers, acceptState_suite, updatePeers] at hr ⊢
     split at hr
     · rename_i hS
       subst hS

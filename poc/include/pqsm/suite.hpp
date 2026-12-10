@@ -10,8 +10,8 @@ namespace pqsm {
 enum class Suite : std::uint8_t {
   kEd25519_XWing = 0x01,       // Ed25519, MLKEM768-X25519, HKDF-SHA256, ChaCha20Poly1305
   kMlDsa65Ed25519_XWing = 0x02, // ML-DSA-65 + Ed25519, same HPKE suite
-  // 0x03 (MLKEM768-P256) and 0x04 (MLKEM1024-P384) are defined by the
-  // specification but NOT implemented: BoringSSL has no HPKE KEM for them.
+  // These are all the suites of the specification. Every other value is
+  // unassigned.
 };
 
 struct SuiteParams {
@@ -20,12 +20,12 @@ struct SuiteParams {
   bool hybrid_signature;  // ML-DSA-65 + Ed25519
 };
 
-// Size table of the specification, implemented suites only.
+// Size table of the specification.
 inline constexpr SuiteParams kSuite01{Suite::kEd25519_XWing, 32, 64, 1216, 1120, 16, false};
 inline constexpr SuiteParams kSuite02{Suite::kMlDsa65Ed25519_XWing, 1984, 3373, 1216, 1120, 16, true};
 
-// Returns the parameters of an implemented suite, or nullopt (0x03, 0x04 and
-// every unassigned value are "not supported").
+// Returns the parameters of a suite, or nullopt: an unassigned suite value
+// is "not supported".
 inline std::optional<SuiteParams> suiteParams(std::uint8_t v) {
   switch (v) {
     case 0x01: return kSuite01;

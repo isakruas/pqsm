@@ -7,15 +7,19 @@ import Pqsm.Theorems.StateProps
 
 namespace Pqsm
 
-theorem contentLengthOk_ge {ct cl : Nat} (h : contentLengthOk ct cl = true) : 32 ≤ cl := by
+theorem contentLengthOk_ge {ct cl : Nat} (h : contentLengthOk ct cl = true) : 6 ≤ cl := by
   unfold contentLengthOk at h
   split at h
-  · simpa using h
+  · simp at h; omega
   · split at h
     · simp at h; omega
     · split at h
       · simp at h; omega
-      · cases h
+      · split at h
+        · simp at h; omega
+        · split at h
+          · simpa using h
+          · cases h
 
 theorem contentTypeValid_lt {ct : Nat} (h : contentTypeValid ct = true) : ct < 256 := by
   simp [contentTypeValid] at h; omega
@@ -35,6 +39,8 @@ structure HonestSetup (C : Crypto) (snd rcv : State) (p : Prekey) (ctype : Nat)
   id_lt : p.prekeyId < 256 ^ 4
   ct_valid : contentTypeValid ctype = true
   cl_ok : contentLengthOk ctype content.length = true
+  /-- a Relay List carries a valid RelayList (true for every other type) -/
+  rl_ok : relayListContentOk ctype content = true
   ack_ok : ctype = 2 → (content.getD 40 0).toNat ≤ 2
   seq_lt : snd.sequence + 1 < 256 ^ 8
   /-- the sender is unknown to the receiver, or its sequence is fresh -/
@@ -42,6 +48,14 @@ structure HonestSetup (C : Crypto) (snd rcv : State) (p : Prekey) (ctype : Nat)
   not_zero : snd.ownId C ≠ zeroId
   not_self : snd.ownId C ≠ rcv.ownId C
   len_lt : sealedBodyLengthFor snd.suite content.length < 256 ^ 4
+  /-- the receiver has not recorded the sender as retired, or the message is
+      a Retirement Notice that carries a Retirement message for the sender
+      (step 10) -/
+  not_retired : rcv.retired (snd.ownId C) = none ∨
+    (ctype = 4 ∧ retirementSubject C rcv.supports content = some (snd.ownId C))
+  /-- the content of a Retirement Notice is a Retirement message that the
+      receiver accepts in its current state (step 11) -/
+  notice_ok : ctype = 4 → (checkRetirement C rcv (some (snd.ownId C)) content).isSome = true
 
 /-- The accepted record that the honest message produces. -/
 def honestAccepted (C : Crypto) (snd rcv : State) (p : Prekey) (ctype : Nat)
@@ -58,7 +72,8 @@ def honestAccepted (C : Crypto) (snd rcv : State) (p : Prekey) (ctype : Nat)
     envelopeHeader := eh
     prekey := p
     plaintext := encodeInner s m
-    inner := m }
+    inner := m
+    retirement := if ctype = 4 then checkRetirement C rcv (some (snd.ownId C)) content else none }
 
 /-- Steps 1–6 and 8–11 succeed on an honest message; the step-7 result is taken
     as a hypothesis (`h7`), proved below. -/
@@ -70,8 +85,8 @@ theorem honest_accepts (C : Crypto) (hC : C.Correct) {snd rcv : State} {p : Prek
       = some (honestAccepted C snd rcv p ctype content rand).inner) :
     Accepts C rl now rcv (buildSealed C snd (rcv.ownId C) p.kind p.prekeyId p.pk ctype content rand).2
       (honestAccepted C snd rcv p ctype content rand) := by
-  obtain ⟨hsuite, ⟨ikr, hikSk, hikPk⟩, ⟨pkr, hpSk, hpPk⟩, hheld, hkind, hid, hct, hcl, hack, hseq,
-    hfresh, hnz, hne, hL⟩ := H
+  obtain ⟨hsuite, ⟨ikr, hikSk, hikPk⟩, ⟨pkr, hpSk, hpPk⟩, hheld, hkind, hid, hct, hcl, -, hack, hseq,
+    hfresh, hnz, hne, hL, hnr, hnot⟩ := H
   have hcl32 := contentLengthOk_ge hcl
   simp only [buildSealed, honestAccepted] at h7 ⊢
   rw [hsuite] at h7 ⊢
@@ -105,7 +120,7 @@ theorem honest_accepts (C : Crypto) (hC : C.Correct) {snd rcv : State} {p : Prek
   have hmin : minSealedBodyLength rcv.suite ≤ sealedBodyLengthFor rcv.suite content.length := by
     simp only [minSealedBodyLength, sealedBodyLengthFor]; omega
   refine ⟨?g_len, ?g_hdr, ?g_blen, rfl, hmin, ?g_sb, hrid.symm, hheld, ?g_eh, ?g_pt, h7, ?g_snd, ?g_nz, ?g_ns, ?g_sig,
-    ?g_fresh, ?g_ack, ?g_rate⟩
+    ?g_nr, ?g_fresh, ?g_ack, ?g_notice, ?g_rate⟩
   case g_len => simp [hehl]; omega
   case g_hdr =>
     rw [hM, ← headerCodec_enc (· == rcv.suite)]
@@ -139,6 +154,20 @@ theorem honest_accepts (C : Crypto) (hC : C.Correct) {snd rcv : State} {p : Prek
       rw [← hm]; rfl
     rw [e, es, hmf.2.1, hikSk, hikPk, ← hsuite]
     exact hC.verify_sign _ _ _
+  case g_nr =>
+    simp only
+    rcases hnr with hnr | ⟨h4, hsub⟩
+    · left; rw [hmf.1]; exact hnr
+    · right
+      simp [noticeForSender, hmf.1, hmf.2.2.1, hmf.2.2.2.2.2, h4, hsub]
+  case g_notice =>
+    simp only [noticeCheck, hmf.1, hmf.2.2.1, hmf.2.2.2.2.2]
+    by_cases h4 : ctype = 4
+    · have := hnot h4
+      cases hc : checkRetirement C rcv (some (snd.ownId C)) content with
+      | none => rw [hc] at this; cases this
+      | some r => simp [h4]
+    · simp [h4]
   case g_fresh =>
     simp only [seqFresh, hmf.1, hmf.2.2.2.1]
     cases hp : rcv.peers (snd.ownId C) with
@@ -156,7 +185,8 @@ theorem honest_accepts (C : Crypto) (hC : C.Correct) {snd rcv : State} {p : Prek
 theorem parseInner_encode_some (S : Suite) (m : InnerMessage)
     (hw : (innerFieldsCodec S).wf m) (h1 : contentTypeValid m.contentType = true)
     (h2 : (encodeInner S m).length = innerFixed + Nik S + m.contentLength + Nsig S)
-    (h3 : contentLengthOk m.contentType m.contentLength = true) :
+    (h3 : contentLengthOk m.contentType m.contentLength = true)
+    (h4 : relayListContentOk m.contentType m.content = true) :
     parseInner S (encodeInner S m) = some m := by
   have hd := (innerFieldsCodec S).roundtrip m [] hw
   simp only [List.append_nil] at hd
@@ -164,7 +194,7 @@ theorem parseInner_encode_some (S : Suite) (m : InnerMessage)
   unfold parseInner
   rw [show (innerFieldsCodec S).enc m = encodeInner S m from rfl] at hd
   simp only [bind, check, h0, decide_true, ↓reduceIte, Option.bind_some, hd]
-  simp [h1, h2, h3]
+  simp [h1, h2, h3, h4]
 
 /-- Facts about the honest inner message. -/
 theorem honest_inner (C : Crypto) (hC : C.Correct) {snd rcv : State} {p : Prekey}
@@ -174,7 +204,7 @@ theorem honest_inner (C : Crypto) (hC : C.Correct) {snd rcv : State} {p : Prekey
     a.plaintext = encodeInner rcv.suite a.inner ∧ (innerFieldsCodec rcv.suite).wf a.inner ∧
     a.inner.sender = snd.ownId C ∧ a.inner.contentType = ctype ∧ a.inner.content = content ∧
     a.inner.contentLength = content.length := by
-  obtain ⟨hsuite, ⟨ikr, hikSk, hikPk⟩, -, -, -, -, hct, hcl, -, hseq, -, -, -, hL⟩ := H
+  obtain ⟨hsuite, ⟨ikr, hikSk, hikPk⟩, -, -, -, -, hct, hcl, -, -, hseq, -, -, -, hL, -, -⟩ := H
   intro a
   refine ⟨?_, ?_, rfl, rfl, rfl, rfl⟩
   · simp only [a, honestAccepted]; rw [hsuite]
@@ -191,35 +221,39 @@ theorem honest_step7 (C : Crypto) (hC : C.Correct) {snd rcv : State} {p : Prekey
     (H : HonestSetup C snd rcv p ctype content) :
     parseInner rcv.suite (honestAccepted C snd rcv p ctype content rand).plaintext
       = some (honestAccepted C snd rcv p ctype content rand).inner := by
-  obtain ⟨hpt, hw, -, hct, -, hcl⟩ := honest_inner C hC rand H
+  obtain ⟨hpt, hw, -, hct, hcc, hcl⟩ := honest_inner C hC rand H
   have hw' := hw
   rw [innerFieldsCodec_wf] at hw'
   rw [hpt]
   refine parseInner_encode_some _ _ hw (by rw [hct]; exact H.ct_valid) ?_
-    (by rw [hct, hcl]; exact H.cl_ok)
+    (by rw [hct, hcl]; exact H.cl_ok) (by rw [hct, hcc]; exact H.rl_ok)
   rw [encodeInner_length, hw'.2.1, hw'.2.2.1, hw'.2.2.2.2.2.1, hw'.2.2.2.2.2.2, innerFixed]
   omega
 
 /-- T4 (completeness), Sealed branch in detail: the receiver accepts exactly the
-    honest record (prekey kind/id, inner message) and moves to `acceptState`. -/
+    honest record (prekey kind/id, inner message, and for a Retirement Notice
+    the effect of the carried message) and moves to `acceptState`. -/
 theorem T4_completeness_detailed (C : Crypto) (hC : C.Correct) {snd rcv : State} {p : Prekey}
     {ctype : Nat} {content : Bytes} (rand : Bytes) (rl : RateLimit) (now : Nat)
     (H : HonestSetup C snd rcv p ctype content)
     (hrate : (rcv.peers (snd.ownId C)).isSome = true ∨ rl rcv now = false) :
     receiveSealedDetailed C rl now rcv
         (buildSealed C snd (rcv.ownId C) p.kind p.prekeyId p.pk ctype content rand).2
-      = some (acceptState rcv (honestAccepted C snd rcv p ctype content rand).body
-          (honestAccepted C snd rcv p ctype content rand).inner,
+      = some (acceptState C now rcv (honestAccepted C snd rcv p ctype content rand).body
+          (honestAccepted C snd rcv p ctype content rand).inner
+          (honestAccepted C snd rcv p ctype content rand).retirement,
         honestAccepted C snd rcv p ctype content rand) :=
   receive_iff.mpr ⟨honest_accepts C hC rand rl now H hrate (honest_step7 C hC rand H), rfl⟩
 
-/-- T4 (completeness). For an honest sender and a receiver holding the prekey
-    (kind 0x01 or 0x02) for which the sender is unknown or its new sequence
-    exceeds `last_sequence`, the honestly built Sealed Message of any content type
-    is accepted by `receive` (at any time) and delivers exactly the sender's
-    NodeID, the content type and the content, provided the sender is already
-    known or the receiver's limit on new peer records (`rl`) is not exceeded.
-    Hypotheses: `Crypto.Correct` only. -/
+/-- T4 (completeness). For an honest sender that the receiver has not recorded
+    as retired, and a receiver holding the prekey (kind 0x01 or 0x02) for which
+    the sender is unknown or its new sequence exceeds `last_sequence`, the
+    honestly built Sealed Message of any content type is accepted by `receive`
+    (at any time) and delivers exactly the sender's NodeID, the content type and
+    the content, provided the sender is already known or the receiver's limit on
+    new peer records (`rl`) is not exceeded and, for a Retirement Notice,
+    provided its content is a Retirement message that the receiver accepts in
+    its current state. Hypotheses: `Crypto.Correct` only. -/
 theorem T4_completeness (C : Crypto) (hC : C.Correct) {snd rcv : State} {p : Prekey}
     {ctype : Nat} {content : Bytes} (rand : Bytes) (rl : RateLimit) (now : Nat)
     (H : HonestSetup C snd rcv p ctype content)
@@ -228,8 +262,9 @@ theorem T4_completeness (C : Crypto) (hC : C.Correct) {snd rcv : State} {p : Pre
         (buildSealed C snd (rcv.ownId C) p.kind p.prekeyId p.pk ctype content rand).2
       = some (rcv', .delivered ⟨snd.ownId C, ctype, content⟩) := by
   obtain ⟨-, -, hsnd, hct, hc, -⟩ := honest_inner C hC rand H
-  refine ⟨acceptState rcv (honestAccepted C snd rcv p ctype content rand).body
-      (honestAccepted C snd rcv p ctype content rand).inner, ?_⟩
+  refine ⟨acceptState C now rcv (honestAccepted C snd rcv p ctype content rand).body
+      (honestAccepted C snd rcv p ctype content rand).inner
+      (honestAccepted C snd rcv p ctype content rand).retirement, ?_⟩
   unfold receive
   rw [receiveDetailed_sealed_iff.mpr (T4_completeness_detailed C hC rand rl now H hrate)]
   simp only [Option.map_some, Event.outcome, Accepted.delivery, hsnd, hct, hc]

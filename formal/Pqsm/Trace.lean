@@ -4,14 +4,49 @@ namespace Pqsm
 
 /-- Process a sequence of received (time, byte string) pairs with
     `receiveDetailed`; returns the final state and the list of accepted Sealed
-    Messages, in order (accepted Bundles update the state only). -/
+    Messages, in order (accepted Bundles and accepted Retirement messages
+    update the state only). -/
 def runTrace (C : Crypto) (rl : RateLimit) : State → List (Nat × Bytes) → State × List Accepted
   | s, [] => (s, [])
   | s, (now, M) :: Ms =>
     match receiveDetailed C rl now s M with
     | some (s', .sealed a) => let r := runTrace C rl s' Ms; (r.1, a :: r.2)
     | some (s', .bundle _ _) => runTrace C rl s' Ms
+    | some (s', .retirement _ _) => runTrace C rl s' Ms
     | none => runTrace C rl s Ms
+
+/-- One step of `runTrace` in terms of `stepState`. -/
+theorem runTrace_cons_fst (C : Crypto) (rl : RateLimit) (s : State) (now : Nat) (M : Bytes)
+    (Ms : List (Nat × Bytes)) :
+    (runTrace C rl s ((now, M) :: Ms)).1 = (runTrace C rl (stepState C rl now s M) Ms).1 := by
+  simp only [runTrace, stepState]
+  split <;> simp_all
+
+/-- The Sealed Messages accepted after the first step are those accepted from
+    the state after it. -/
+theorem runTrace_cons_snd (C : Crypto) (rl : RateLimit) (s : State) (now : Nat) (M : Bytes)
+    (Ms : List (Nat × Bytes)) (a : Accepted) (ha : a ∈ (runTrace C rl s ((now, M) :: Ms)).2) :
+    (∃ s', receiveDetailed C rl now s M = some (s', .sealed a)) ∨
+    a ∈ (runTrace C rl (stepState C rl now s M) Ms).2 := by
+  simp only [runTrace, stepState] at ha ⊢
+  split at ha
+  · rename_i s' a' h
+    simp only [List.mem_cons] at ha
+    rcases ha with rfl | ha
+    · exact Or.inl ⟨s', h⟩
+    · right; simpa [h] using ha
+  · rename_i h; right; simpa [h] using ha
+  · rename_i h; right; simpa [h] using ha
+  · rename_i h; right; simpa [h] using ha
+
+theorem runTrace_append (C : Crypto) (rl : RateLimit) : ∀ (Ms Ms' : List (Nat × Bytes))
+    (s : State), runTrace C rl s (Ms ++ Ms') =
+      ((runTrace C rl (runTrace C rl s Ms).1 Ms').1,
+       (runTrace C rl s Ms).2 ++ (runTrace C rl (runTrace C rl s Ms).1 Ms').2)
+  | [], Ms', s => by simp [runTrace]
+  | (now, M) :: Ms, Ms', s => by
+    simp only [List.cons_append, runTrace]
+    split <;> simp [runTrace_append C rl Ms Ms']
 
 theorem findPrekey_some {l : List Prekey} {k i : Nat} {p : Prekey}
     (h : findPrekey l k i = some p) : p ∈ l ∧ p.kind = k ∧ p.prekeyId = i := by

@@ -35,6 +35,9 @@ class Identity {
   // Deterministic identity: Ed25519 from a 32-byte RFC 8032 private key
   // (seed) and, for suite 0x02, ML-DSA-65 from a 32-byte FIPS 204 seed xi.
   static Identity fromSeeds(Suite s, ByteView ed25519_seed, ByteView mldsa_seed);
+  // An identity of which only the public key is known (its private key was
+  // deleted). Throws std::invalid_argument if `pk` is not Nik bytes.
+  static Identity publicOnly(Suite s, ByteView pk);
 
   Identity(Identity&&) noexcept;
   Identity& operator=(Identity&&) noexcept;
@@ -47,7 +50,16 @@ class Identity {
   // mldsa_pk || ed25519_pk.
   const Bytes& publicKey() const { return pk_; }
   // Sign(sk, msg): Ed25519 signature, or ML-DSA(ctx="PQSM-v1") || Ed25519.
+  // Throws std::logic_error once the private key has been deleted.
   Bytes sign(ByteView msg, SignMode mode = SignMode::kHedged) const;
+  // Deletes (wipes) the private key; the public key stays available
+  // ("Retiring One's Own Identity Key").
+  void deletePrivateKey() noexcept;
+  bool hasPrivateKey() const noexcept { return ed25519_sk_.size() != 0; }
+  // The seeds from which the private key is derived: the 32-byte Ed25519
+  // seed, followed for suite 0x02 by the 32-byte ML-DSA-65 seed. Used only
+  // to store the key encrypted at rest. Throws std::logic_error once deleted.
+  SecretBytes exportSeeds() const;
 
  private:
   struct MlDsaDeleter {
@@ -56,6 +68,7 @@ class Identity {
   Identity() = default;
   Suite suite_ = Suite::kEd25519_XWing;
   SecretBytes ed25519_sk_;  // 64 bytes: seed || public key (BoringSSL format)
+  SecretBytes mldsa_seed_;  // 32 bytes, suite 0x02 only
   std::unique_ptr<MLDSA65_private_key, MlDsaDeleter> mldsa_sk_;
   Bytes pk_;
 };
@@ -118,5 +131,22 @@ class HpkeSender {
 // OpenBase(enc, skR, info, aad, ct); nullopt on any failure.
 std::optional<SecretBytes> openBase(const KemKeyPair& skR, ByteView enc, ByteView info, ByteView aad,
                                     ByteView ct);
+
+// ------------------------------------------------------------------------
+// Primitives used to store state at rest (not part of the protocol). All of
+// them are BoringSSL's.
+
+// scrypt (RFC 7914) with cost N = 2^log2_n, r and p: EVP_PBE_scrypt.
+SecretBytes scrypt(ByteView password, ByteView salt, unsigned log2_n, std::uint32_t r, std::uint32_t p,
+                   std::size_t out_len);
+// HKDF-SHA256 (RFC 5869): HKDF().
+SecretBytes hkdfSha256(ByteView ikm, ByteView salt, ByteView info, std::size_t out_len);
+// XChaCha20-Poly1305 (EVP_aead_xchacha20_poly1305): 32-byte key, 24-byte
+// nonce, 16-byte tag appended to the ciphertext.
+inline constexpr std::size_t kAeadKeyLen = 32, kAeadNonceLen = 24, kAeadTagLen = 16;
+Bytes aeadSeal(ByteView key, ByteView nonce, ByteView aad, ByteView plaintext);
+std::optional<SecretBytes> aeadOpen(ByteView key, ByteView nonce, ByteView aad, ByteView ciphertext);
+// Constant-time comparison (CRYPTO_memcmp); false if the lengths differ.
+bool constantTimeEqual(ByteView a, ByteView b);
 
 }  // namespace pqsm

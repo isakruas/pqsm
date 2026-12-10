@@ -1,7 +1,8 @@
 /-
   T2 (state changes), T3 (replay), T7 (forward-secrecy state property).
   No cryptographic hypothesis is used. Steps are `receiveDetailed` (the full
-  node receive, with the step-2 dispatch to Sealed / Bundle processing).
+  node receive, with the step-2 dispatch to Sealed / Bundle / Retirement
+  processing).
 -/
 import Pqsm.Trace
 
@@ -21,11 +22,28 @@ theorem T2_reject_unchanged {now : Nat} {s : State} {M : Bytes}
   | some p => rw [hr] at h; cases h
 
 /-- T2(b): acceptance changes only (a) the one-time prekey that was used
-    (deleted, if kind 0x02) and (b) the peer record of the sender. -/
+    (deleted, if kind 0x02), (b) the peer record of the sender and, (c) for a
+    Retirement Notice only, the retirement status of the Node Identifier `N`
+    of the carried message, the outstanding Fetches for `N`, the Bundles held
+    for `N` and, if `N` is the node's own identifier, its own retirement. -/
 theorem T2_accept_frame {now : Nat} {s s' : State} {M : Bytes} {a : Accepted}
     (h' : receiveDetailed C rl now s M = some (s', .sealed a)) :
     s'.suite = s.suite ∧ s'.ikPk = s.ikPk ∧ s'.ikSk = s.ikSk ∧ s'.sequence = s.sequence ∧
-    s'.pendingFetches = s.pendingFetches ∧
+    s'.usedOneTime = s.usedOneTime ∧ s'.otherSuites = s.otherSuites ∧
+    s'.presigned = s.presigned ∧ s'.nextPrekeyId = s.nextPrekeyId ∧
+    -- retirement table, outstanding Fetches, held Bundles and own retirement:
+    -- unchanged unless the message is a Retirement Notice; then `N` gets its
+    -- new status, the Fetches for `N` are no longer outstanding, the Bundles
+    -- of `N` are discarded, and nothing else changes
+    (a.inner.contentType ≠ 4 → a.retirement = none) ∧
+    (a.retirement = none → s'.retired = s.retired ∧ s'.pendingFetches = s.pendingFetches ∧
+      s'.bundles = s.bundles ∧ s'.own = s.own) ∧
+    (∀ N st, a.retirement = some (N, st) →
+      a.inner.contentType = 4 ∧
+      s'.retired N = some st ∧ (∀ n, n ≠ N → s'.retired n = s.retired n) ∧
+      s'.pendingFetches = s.pendingFetches.filter (fun n => n != N) ∧
+      s'.bundles = s.bundles.filter (fun x => x.1 != N) ∧
+      s'.own = if N = s.ownId C then some (ownExposed now s.own) else s.own) ∧
     -- the prekey used is one the node held, with the kind/id of the envelope
     (a.prekey ∈ s.prekeys ∧ a.prekey.kind = a.body.prekeyKind ∧
       a.prekey.prekeyId = a.body.prekeyId) ∧
@@ -44,10 +62,25 @@ theorem T2_accept_frame {now : Nat} {s s' : State} {M : Bytes} {a : Accepted}
               | none => a.inner.senderIk), a.inner.sequence⟩ := by
   have h := receiveDetailed_sealed_iff.mp h'
   obtain ⟨hA, rfl⟩ := receive_iff.mp h
-  refine ⟨rfl, rfl, rfl, rfl, rfl, findPrekey_some hA.pk, ?_, ?_, ?_, ?_⟩
-  · intro hk; simp [acceptState, deleteOneTime, hk]
+  have hn := noticeCheck_some.mp hA.notice
+  refine ⟨by simp, by simp, by simp, by simp, by simp, by simp, by simp, by simp, ?_, ?_, ?_,
+    findPrekey_some hA.pk, ?_, ?_, ?_, ?_⟩
+  · intro h4
+    rcases hn with ⟨-, h⟩ | ⟨h, -⟩
+    · exact h
+    · exact absurd h h4
+  · intro hr
+    rw [acceptState_retired, acceptState_pendingFetches, acceptState_bundles, acceptState_own, hr]
+    exact ⟨rfl, rfl, rfl, rfl⟩
+  · intro N st hr
+    rw [acceptState_retired, acceptState_pendingFetches, acceptState_bundles, acceptState_own, hr]
+    refine ⟨?_, by simp, fun n hne => by simp [hne], rfl, rfl, rfl⟩
+    rcases hn with ⟨-, h⟩ | ⟨h, -⟩
+    · rw [h] at hr; cases hr
+    · exact h
+  · intro hk; simp [deleteOneTime, hk]
   · intro hk p
-    simp only [acceptState, deleteOneTime, hk, List.mem_filter, ite_true]
+    simp only [acceptState_prekeys, deleteOneTime, hk, List.mem_filter, ite_true]
     simp only [Bool.not_eq_true', Bool.and_eq_false_iff, beq_eq_false_iff_ne, ne_eq]
     constructor
     · rintro ⟨hm, h1⟩; exact ⟨hm, fun ⟨a1, a2⟩ => h1.elim (· a1) (· a2)⟩
@@ -56,25 +89,38 @@ theorem T2_accept_frame {now : Nat} {s s' : State} {M : Bytes} {a : Accepted}
       by_cases h2 : p.kind = 2
       · exact Or.inr (fun h3 => h1 ⟨h2, h3⟩)
       · exact Or.inl h2
-  · intro n hn; exact updatePeers_other _ _ _ _ n hn
-  · cases hp : s.peers a.inner.sender <;> simp [acceptState, updatePeers, hp]
+  · intro n hn; rw [acceptState_peers]; exact updatePeers_other _ _ _ _ n hn
+  · cases hp : s.peers a.inner.sender <;> simp [updatePeers, hp]
 
-/-- T2(c): an accepted Bundle changes only the set of outstanding Fetches: the
-    Fetch it answers (for `N`, which was outstanding) is removed. -/
+/-- T2(c): an accepted Bundle changes only the set of outstanding Fetches (the
+    Fetch it answers, for `N`, which was outstanding, is removed) and the
+    Bundles the node holds (the accepted Bundle is added). -/
 theorem T2_bundle_frame {now : Nat} {s s' : State} {M N : Bytes} {b : BundleBody}
     (h : receiveDetailed C rl now s M = some (s', .bundle N b)) :
-    s' = { s with pendingFetches := s.pendingFetches.erase N } ∧ N ∈ s.pendingFetches :=
+    s' = { s with pendingFetches := s.pendingFetches.erase N
+                  bundles := s.bundles ++ [(N, b)] } ∧ N ∈ s.pendingFetches :=
   let r := processBundle_some (receiveDetailed_bundle h)
   ⟨r.1, r.2.1⟩
+
+/-- T2(d): an accepted Retirement message (type 0x05 or 0x06) changes only the
+    retirement status of its Node Identifier `N`, the outstanding Fetches for
+    `N`, the Bundles held for `N` and, if `N` is the node's own identifier, the
+    node's own retirement. -/
+theorem T2_retirement_frame {now : Nat} {s s' : State} {M N : Bytes} {st : RetStatus}
+    (h : receiveDetailed C rl now s M = some (s', .retirement N st)) :
+    s' = { s with retired := fun n => if n = N then some st else s.retired n
+                  pendingFetches := s.pendingFetches.filter (fun n => n != N)
+                  bundles := s.bundles.filter (fun x => x.1 != N)
+                  own := if N = s.ownId C then some (ownExposed now s.own) else s.own } :=
+  (processRetirement_some.mp (receiveDetailed_retirement h)).2
 
 /-- Dispatch: a byte string with a valid Sealed header goes to the Sealed branch. -/
 theorem receiveDetailed_of_sealed {now : Nat} {s : State} {M body : Bytes} {h : OuterHeader}
     (h8 : 8 ≤ M.length) (hh : (headerCodec (· == s.suite)).dec M = some (h, body))
     (hl : body.length = h.bodyLength) (ht : h.type = .sealed) :
     receiveDetailed C rl now s M = (receiveSealedDetailed C rl now s M).map fun p => (p.1, .sealed p.2) := by
-  unfold receiveDetailed
-  have h8' : ¬ M.length < 8 := by omega
-  simp only [h8', ↓reduceIte, hh, hl, ne_eq, not_true_eq_false, ht, reduceCtorEq]
+  rw [receiveDetailed_eq h8 hh hl]
+  simp only [ht, reduceCtorEq, ↓reduceIte, or_self, ne_eq, not_true_eq_false]
 
 /-! ## T3 -/
 
@@ -82,7 +128,7 @@ theorem sealed_replay_rejected {now now' : Nat} {s s' : State} {M : Bytes} {a : 
     (h : receiveSealedDetailed C rl now s M = some (s', a)) :
     receiveSealedDetailed C rl now' s' M = none := by
   obtain ⟨hA, rfl⟩ := receive_iff.mp h
-  cases h2 : receiveSealedDetailed C rl now' (acceptState s a.body a.inner) M with
+  cases h2 : receiveSealedDetailed C rl now' (acceptState C now s a.body a.inner a.retirement) M with
   | none => rfl
   | some p =>
     obtain ⟨s'', a'⟩ := p
@@ -90,15 +136,15 @@ theorem sealed_replay_rejected {now now' : Nat} {s s' : State} {M : Bytes} {a : 
     exfalso
     -- the deterministic parsing steps agree
     have e1 : (a'.header, a'.bodyBytes) = (a.header, a.bodyBytes) := by
-      have := hB.hdr; simp only [acceptState] at this; rw [hA.hdr] at this
+      have := hB.hdr; simp only [acceptState_suite] at this; rw [hA.hdr] at this
       exact (Option.some.inj this).symm
     simp only [Prod.mk.injEq] at e1
     obtain ⟨eh1, eb1⟩ := e1
     have e2 : a'.body = a.body := by
-      have := hB.sb; simp only [acceptState] at this; rw [eh1, eb1, hA.sb] at this
+      have := hB.sb; simp only [acceptState_suite] at this; rw [eh1, eb1, hA.sb] at this
       exact (Option.some.inj this).symm
     have hfind := hB.pk
-    simp only [acceptState] at hfind
+    simp only [acceptState_prekeys] at hfind
     rw [e2] at hfind
     by_cases hk : a.body.prekeyKind = 2
     · -- one-time prekey: it has been deleted
@@ -110,15 +156,15 @@ theorem sealed_replay_rejected {now now' : Nat} {s s' : State} {M : Bytes} {a : 
       rw [hA.pk] at hfind
       have e3 : a'.prekey = a.prekey := (Option.some.inj hfind).symm
       have e4 : a'.plaintext = a.plaintext := by
-        have := hB.pt; simp only [acceptState] at this
+        have := hB.pt; simp only [acceptState_suite] at this
         rw [e2, e3, hB.eh, ← hA.eh, hA.pt] at this
         exact (Option.some.inj this).symm
       have e5 : a'.inner = a.inner := by
-        have := hB.inner; simp only [acceptState] at this
+        have := hB.inner; simp only [acceptState_suite] at this
         rw [e4, hA.inner] at this
         exact (Option.some.inj this).symm
       have hf := hB.fresh
-      simp only [acceptState, e5, seqFresh] at hf
+      simp only [acceptState_peers, e5, seqFresh] at hf
       obtain ⟨r, hr, hq⟩ := updatePeers_self s.peers a.inner.sender a.inner.senderIk a.inner.sequence
       rw [hr] at hf
       simp at hf; omega
@@ -130,8 +176,8 @@ theorem T3_replay_rejected {now : Nat} {s s' : State} {M : Bytes} {a : Accepted}
     receiveDetailed C rl now' s' M = none := by
   have hs := receiveDetailed_sealed_iff.mp h
   obtain ⟨hA, rfl⟩ := receive_iff.mp hs
-  have e := @receiveDetailed_of_sealed C rl now' (acceptState s a.body a.inner) M _ _ hA.len hA.hdr
-    hA.blen hA.sealed
+  have e := @receiveDetailed_of_sealed C rl now' (acceptState C now s a.body a.inner a.retirement) M _ _
+    hA.len (by rw [acceptState_suite]; exact hA.hdr) hA.blen hA.sealed
   rw [e, sealed_replay_rejected hs]
   rfl
 
@@ -141,10 +187,13 @@ theorem step_prekeys_sublist (now : Nat) (s : State) (M : Bytes) :
   unfold stepState
   split
   · rename_i s' e h
-    rcases receiveDetailed_cases h with ⟨a, rfl, hs⟩ | ⟨N, b, rfl, hb⟩
+    rcases receiveDetailed_cases h with ⟨a, rfl, hs⟩ | ⟨N, b, rfl, hb⟩ | ⟨N, st, rfl, hr⟩
     · obtain ⟨-, rfl⟩ := receive_iff.mp hs
+      rw [acceptState_prekeys]
       exact deleteOneTime_sublist _ _ _
     · obtain ⟨rfl, -⟩ := processBundle_some hb
+      exact List.Sublist.refl _
+    · obtain ⟨-, rfl⟩ := processRetirement_some.mp hr
       exact List.Sublist.refl _
   · exact List.Sublist.refl _
 
@@ -159,8 +208,8 @@ theorem accept_lastSeq_mono {now : Nat} {s s' : State} {M : Bytes} {a : Accepted
     have hf := hA.fresh
     simp only [seqFresh, hr, decide_eq_true_eq] at hf
     obtain ⟨r', hr', hq'⟩ := updatePeers_self s.peers a.inner.sender a.inner.senderIk a.inner.sequence
-    exact ⟨r', hr', by omega⟩
-  · exact ⟨r, by simp only [acceptState]; rw [updatePeers_other _ _ _ _ _ hS, hr], hle⟩
+    exact ⟨r', by rw [acceptState_peers]; exact hr', by omega⟩
+  · exact ⟨r, by rw [acceptState_peers, updatePeers_other _ _ _ _ _ hS, hr], hle⟩
 
 theorem trace_seq_above (S : Bytes) : ∀ (Ms : List (Nat × Bytes)) (s : State) (q : Nat),
     (∃ r, s.peers S = some r ∧ q ≤ r.lastSequence) →
@@ -181,7 +230,11 @@ theorem trace_seq_above (S : Bytes) : ∀ (Ms : List (Nat × Bytes)) (s : State)
       · exact trace_seq_above S Ms s' q (accept_lastSeq_mono h S q hq) b hb hS
     · rename_i s' _ _ h
       obtain ⟨rfl, -⟩ := processBundle_some (receiveDetailed_bundle h)
-      exact trace_seq_above S Ms { s with pendingFetches := s.pendingFetches.erase _ } q hq b hb hS
+      exact trace_seq_above S Ms { s with pendingFetches := s.pendingFetches.erase _,
+                                          bundles := s.bundles ++ [(_, _)] } q hq b hb hS
+    · rename_i s' _ _ h
+      obtain ⟨-, rfl⟩ := processRetirement_some.mp (receiveDetailed_retirement h)
+      exact trace_seq_above S Ms (applyRetirement C _ s _ _) q hq b hb hS
     · exact trace_seq_above S Ms s q hq b hb hS
 
 /-- T3(b): along any trace, the accepted sequence numbers of each sender are
@@ -200,7 +253,8 @@ theorem T3_sequences_increasing : ∀ (s : State) (Ms : List (Nat × Bytes)),
       obtain ⟨r, hr, hq⟩ :=
         updatePeers_self s.peers a.inner.sender a.inner.senderIk a.inner.sequence
       exact trace_seq_above a.inner.sender Ms _ a.inner.sequence
-        ⟨r, by simp only [acceptState]; exact hr, by omega⟩ b hb hS.symm
+        ⟨r, by rw [acceptState_peers]; exact hr, by omega⟩ b hb hS.symm
+    · rename_i s' _ _ _; exact T3_sequences_increasing s' Ms
     · rename_i s' _ _ _; exact T3_sequences_increasing s' Ms
     · exact T3_sequences_increasing s Ms
 
@@ -216,9 +270,9 @@ theorem trace_otp_absent (k : Nat) : ∀ (Ms : List (Nat × Bytes)) (s : State),
     split
     · rename_i s' a hr
       obtain ⟨hA, rfl⟩ := receive_iff.mp (receiveDetailed_sealed_iff.mp hr)
-      have h' : ∀ p ∈ (acceptState s a.body a.inner).prekeys,
+      have h' : ∀ p ∈ (acceptState C now s a.body a.inner a.retirement).prekeys,
           ¬ (p.kind = 2 ∧ p.prekeyId = k) :=
-        fun p hp => h p ((deleteOneTime_sublist _ _ _).subset hp)
+        fun p hp => h p ((deleteOneTime_sublist _ _ _).subset (by simpa using hp))
       obtain ⟨ih1, ih2⟩ := trace_otp_absent k Ms _ h'
       refine ⟨ih1, ?_⟩
       intro b hb
@@ -230,7 +284,10 @@ theorem trace_otp_absent (k : Nat) : ∀ (Ms : List (Nat × Bytes)) (s : State),
       · exact ih2 b hb
     · rename_i s' _ _ hr
       obtain ⟨rfl, -⟩ := processBundle_some (receiveDetailed_bundle hr)
-      exact trace_otp_absent k Ms { s with pendingFetches := s.pendingFetches.erase _ } h
+      exact trace_otp_absent k Ms _ h
+    · rename_i s' _ _ hr
+      obtain ⟨-, rfl⟩ := processRetirement_some.mp (receiveDetailed_retirement hr)
+      exact trace_otp_absent k Ms (applyRetirement C _ s _ _) h
     · exact trace_otp_absent k Ms s h
 
 /-- T3(c): along any trace, a one-time prekey is used by at most one accepted
@@ -247,10 +304,11 @@ theorem T3_one_time_prekey_used_once : ∀ (s : State) (Ms : List (Nat × Bytes)
       refine List.Pairwise.cons ?_ (T3_one_time_prekey_used_once s' Ms)
       intro b hb hk1 hk2 hid
       obtain ⟨-, rfl⟩ := receive_iff.mp (receiveDetailed_sealed_iff.mp h)
-      have habs : ∀ p ∈ (acceptState s a.body a.inner).prekeys,
+      have habs : ∀ p ∈ (acceptState C now s a.body a.inner a.retirement).prekeys,
           ¬ (p.kind = 2 ∧ p.prekeyId = a.body.prekeyId) := by
-        simp only [acceptState, hk1]; exact deleteOneTime_absent _ _
+        simp only [acceptState_prekeys, hk1]; exact deleteOneTime_absent _ _
       exact (trace_otp_absent _ Ms _ habs).2 b hb ⟨hk2, hid.symm⟩
+    · rename_i s' _ _ _; exact T3_one_time_prekey_used_once s' Ms
     · rename_i s' _ _ _; exact T3_one_time_prekey_used_once s' Ms
     · exact T3_one_time_prekey_used_once s Ms
 
@@ -263,9 +321,11 @@ theorem T3_peer_records_persist (now : Nat) (s : State) (M : Bytes) (S : Bytes)
   unfold stepState
   split
   · rename_i s' e h
-    rcases receiveDetailed_cases h with ⟨a, rfl, hs⟩ | ⟨N, b, rfl, hb⟩
+    rcases receiveDetailed_cases h with ⟨a, rfl, hs⟩ | ⟨N, b, rfl, hb⟩ | ⟨N, st, rfl, hb⟩
     · exact accept_lastSeq_mono hs S _ ⟨r, hr, Nat.le_refl _⟩
     · obtain ⟨rfl, -⟩ := processBundle_some hb
+      exact ⟨r, hr, Nat.le_refl _⟩
+    · obtain ⟨-, rfl⟩ := processRetirement_some.mp hb
       exact ⟨r, hr, Nat.le_refl _⟩
   · exact ⟨r, hr, Nat.le_refl _⟩
 
@@ -281,9 +341,9 @@ theorem T7_forward_secrecy {now : Nat} {s s' : State} {M : Bytes} {a : Accepted}
     ∀ Ms : List (Nat × Bytes), ∀ p ∈ (runTrace C rl s' Ms).1.prekeys,
       ¬ (p.kind = 2 ∧ p.prekeyId = a.body.prekeyId) := by
   obtain ⟨hA, rfl⟩ := receive_iff.mp (receiveDetailed_sealed_iff.mp h)
-  have habs : ∀ p ∈ (acceptState s a.body a.inner).prekeys,
+  have habs : ∀ p ∈ (acceptState C now s a.body a.inner a.retirement).prekeys,
       ¬ (p.kind = 2 ∧ p.prekeyId = a.body.prekeyId) := by
-    simp only [acceptState, hk]; exact deleteOneTime_absent _ _
+    simp only [acceptState_prekeys, hk]; exact deleteOneTime_absent _ _
   obtain ⟨-, hkk, hid⟩ := findPrekey_some hA.pk
   exact ⟨fun hm => habs _ hm ⟨hkk.trans hk, hid⟩,
     fun Ms => (trace_otp_absent _ Ms _ habs).1⟩

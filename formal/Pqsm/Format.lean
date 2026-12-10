@@ -10,14 +10,14 @@ namespace Pqsm
 
 /-! ## Suites and sizes (spec "Cipher Suites", size table) -/
 
-inductive Suite | s01 | s02 | s03 | s04
+inductive Suite | s01 | s02
   deriving DecidableEq, Repr, Inhabited
 
 def Suite.toByte : Suite → Nat
-  | .s01 => 0x01 | .s02 => 0x02 | .s03 => 0x03 | .s04 => 0x04
+  | .s01 => 0x01 | .s02 => 0x02
 
 def Suite.ofByte : Nat → Option Suite
-  | 0x01 => some .s01 | 0x02 => some .s02 | 0x03 => some .s03 | 0x04 => some .s04
+  | 0x01 => some .s01 | 0x02 => some .s02
   | _ => none
 
 theorem Suite.ofByte_toByte (s : Suite) : Suite.ofByte s.toByte = some s := by
@@ -40,8 +40,6 @@ structure Sizes where
 def Suite.sizes : Suite → Sizes
   | .s01 => ⟨32, 64, 1216, 1120, 16⟩
   | .s02 => ⟨1984, 3373, 1216, 1120, 16⟩
-  | .s03 => ⟨32, 64, 1249, 1153, 16⟩
-  | .s04 => ⟨2624, 4691, 1665, 1665, 16⟩
 
 abbrev Nik (s : Suite) : Nat := s.sizes.nik
 abbrev Nsig (s : Suite) : Nat := s.sizes.nsig
@@ -51,33 +49,49 @@ abbrev Nt (s : Suite) : Nat := s.sizes.nt
 
 /-! ## Message types and content types -/
 
-inductive MsgType | sealed | publish | fetch | bundle
+inductive MsgType | sealed | publish | fetch | bundle | revocation | rotation
+  | retrieveRequest | challenge | retrieve | retrievalEnd | retrievalAck
   deriving DecidableEq, Repr, Inhabited
 
 def MsgType.toByte : MsgType → Nat
   | .sealed => 0x01 | .publish => 0x02 | .fetch => 0x03 | .bundle => 0x04
+  | .revocation => 0x05 | .rotation => 0x06
+  | .retrieveRequest => 0x07 | .challenge => 0x08 | .retrieve => 0x09
+  | .retrievalEnd => 0x0A | .retrievalAck => 0x0B
 
 def MsgType.ofByte : Nat → Option MsgType
   | 0x01 => some .sealed | 0x02 => some .publish | 0x03 => some .fetch
-  | 0x04 => some .bundle | _ => none
+  | 0x04 => some .bundle | 0x05 => some .revocation | 0x06 => some .rotation
+  | 0x07 => some .retrieveRequest | 0x08 => some .challenge | 0x09 => some .retrieve
+  | 0x0A => some .retrievalEnd | 0x0B => some .retrievalAck
+  | _ => none
 
 theorem MsgType.toByte_of_ofByte {n : Nat} {t : MsgType} (h : MsgType.ofByte n = some t) :
     t.toByte = n := by
   unfold MsgType.ofByte at h
   split at h <;> first | (cases h; rfl) | cases h
 
-/-- Content types: Data, Acknowledgment, Data Request. -/
+/-- Content types: Data, Acknowledgment, Data Request, Retirement Notice,
+    Relay List. -/
 def ctData : Nat := 0x01
 def ctAck : Nat := 0x02
 def ctRequest : Nat := 0x03
+def ctNotice : Nat := 0x04
+def ctRelayList : Nat := 0x05
 
-def contentTypeValid (ct : Nat) : Bool := ct == 1 || ct == 2 || ct == 3
+def contentTypeValid (ct : Nat) : Bool := ct == 1 || ct == 2 || ct == 3 || ct == 4 || ct == 5
 
-/-- The `content_length` constraint of each content type (spec "Inner Message"). -/
+/-- The `content_length` constraint of each content type (spec "Inner Message"):
+    at least 32 for Data, 41 for an Acknowledgment, 32 for a Data Request, at
+    least 8 for a Retirement Notice. For a Relay List, "the size of a valid
+    RelayList": the bound here is the size of the smallest one (6 bytes); the
+    content itself is checked in step 7 (`relayListContentOk`). -/
 def contentLengthOk (ct cl : Nat) : Bool :=
   if ct = 1 then decide (32 ≤ cl)
   else if ct = 2 then cl == 41
   else if ct = 3 then cl == 32
+  else if ct = 4 then decide (8 ≤ cl)
+  else if ct = 5 then decide (6 ≤ cl)
   else false
 
 /-! ## Structures -/
@@ -98,6 +112,14 @@ structure SealedBody where
   ciphertext : Bytes
   deriving DecidableEq, Repr, Inhabited
 
+/-- A relay address (spec "Relay Addresses and Contacts"): `transport`,
+    `port`, `host` (`host_length` is the length of `host`). -/
+structure RelayAddress where
+  transport : Nat
+  port : Nat
+  host : Bytes
+  deriving DecidableEq, Repr, Inhabited
+
 structure InnerMessage where
   contentType : Nat
   sender : Bytes
@@ -112,6 +134,12 @@ inductive Content
   | data (dataId : Bytes) (payload : Bytes)
   | ack (ackedSequence : Nat) (messageHash : Bytes) (status : Nat)
   | request (dataId : Bytes)
+  /-- Retirement Notice: the bytes of a complete Revocation or Rotation message,
+      Outer Header included. They are parsed with `decodeMessage` (step 11 of
+      "Receiving a Sealed Message"). -/
+  | notice (message : Bytes)
+  /-- Relay List: a valid RelayList. -/
+  | relayList (relays : List RelayAddress)
   deriving DecidableEq, Repr, Inhabited
 
 structure PrekeyRecord where
@@ -140,12 +168,73 @@ structure BundleBody where
   oneTimePrekey : Option PrekeyRecord
   deriving DecidableEq, Repr, Inhabited
 
+/-- Revocation (0x05): `ik[Nik] || signature[Nsig]`. -/
+structure RevocationBody where
+  ik : Bytes
+  signature : Bytes
+  deriving DecidableEq, Repr, Inhabited
+
+/-- Rotation (0x06): `ik[Nik] || new_suite(1) || new_node_id[32] ||
+    signature[Nsig] || successor[body_length - Nik - 33 - Nsig]`. `new_suite` is
+    kept as a byte value: a receiver that does not support it accepts any value
+    and does not interpret `successor`. -/
+structure RotationBody where
+  ik : Bytes
+  newSuite : Nat
+  newNodeId : Bytes
+  signature : Bytes
+  successor : Bytes
+  deriving DecidableEq, Repr, Inhabited
+
+/-- The Successor structure carried in `successor`: `new_ik[Nik'] ||
+    new_signature[Nsig']`, where the primes are the sizes of `new_suite`. Only
+    a receiver that supports `new_suite` parses it. -/
+structure Successor where
+  newIk : Bytes
+  newSignature : Bytes
+  deriving DecidableEq, Repr, Inhabited
+
+/-- RetrieveBody: `ik`, `relay`, `signature`. -/
+structure RetrieveBody where
+  ik : Bytes
+  relay : RelayAddress
+  signature : Bytes
+  deriving DecidableEq, Repr, Inhabited
+
+/-- A Contact (spec "Contacts"). -/
+structure Contact where
+  suite : Suite
+  nodeId : Bytes
+  relays : List RelayAddress
+  deriving DecidableEq, Repr, Inhabited
+
 inductive Body
   | sealed (b : SealedBody)
   | publish (b : PublishBody)
   | fetch (b : FetchBody)
   | bundle (b : BundleBody)
+  | revocation (b : RevocationBody)
+  | rotation (b : RotationBody)
+  | retrieveRequest (nodeId : Bytes)
+  | challenge (challenge : Bytes)
+  | retrieve (b : RetrieveBody)
+  | retrievalEnd (batch count : Nat)
+  | retrievalAck (batch : Nat)
   deriving DecidableEq, Repr, Inhabited
+
+/-- The message type of a body. -/
+def Body.msgType : Body → MsgType
+  | .sealed _ => .sealed
+  | .publish _ => .publish
+  | .fetch _ => .fetch
+  | .bundle _ => .bundle
+  | .revocation _ => .revocation
+  | .rotation _ => .rotation
+  | .retrieveRequest _ => .retrieveRequest
+  | .challenge _ => .challenge
+  | .retrieve _ => .retrieve
+  | .retrievalEnd _ _ => .retrievalEnd
+  | .retrievalAck _ => .retrievalAck
 
 structure PqsmMessage where
   header : OuterHeader
@@ -222,6 +311,68 @@ def innerCodec (s : Suite) : Codec InnerMessage :=
   filter (innerFieldsCodec s)
     (fun m => contentTypeValid m.contentType && contentLengthOk m.contentType m.contentLength)
 
+/-- RelayAddress: `uint8 transport`, `uint16 port`, `uint8 host_length`,
+    `host[host_length]`. -/
+def relayAddressCodec : Codec RelayAddress :=
+  iso (seq (uint 1) fun _ => seq (uint 2) fun _ => seq (uint 1) fun hl => bytes hl)
+    (fun ⟨t, p, _, h⟩ => ⟨t, p, h⟩)
+    (fun a => (a.transport, a.port, a.host.length, a.host))
+    (by
+      intro ⟨t, p, hl, h⟩ ⟨_, _, _, hh⟩
+      simp only [Codec.bytes] at hh
+      simp [hh])
+
+/-- The rules on one address: `transport` 0x01 or 0x02, `port` not 0,
+    `host_length` at least 1. -/
+def relayAddressValid (a : RelayAddress) : Bool :=
+  (a.transport == 1 || a.transport == 2) && a.port != 0 && decide (1 ≤ a.host.length)
+
+/-- No two elements equal. -/
+def allDistinct {α : Type} [DecidableEq α] : List α → Bool
+  | [] => true
+  | a :: l => !l.contains a && allDistinct l
+
+/-- "A RelayList is valid if `count` is between 1 and 16, every RelayAddress
+    in it has a `transport` of 0x01 or 0x02 and a non-zero `port`, and no two
+    of them are equal" (and `host_length` is at least 1, a MUST of the
+    field). -/
+def relayListValid (l : List RelayAddress) : Bool :=
+  decide (1 ≤ l.length) && decide (l.length ≤ 16) && l.all relayAddressValid && allDistinct l
+
+theorem list_wf_length {α : Type} [Inhabited α] (c : Codec α) :
+    ∀ (n : Nat) (l : List α), (Codec.list c n).wf l → l.length = n
+  | 0, l, h => by simp only [Codec.list, Codec.const] at h; subst h; rfl
+  | n + 1, l, h => by
+    simp only [Codec.list, Codec.iso, Codec.seq] at h
+    obtain ⟨⟨_, h2⟩, h3⟩ := h
+    have := list_wf_length c n _ h2
+    rw [← h3]; simp [this]
+
+/-- RelayList: `uint8 count`, then `count` RelayAddresses (any). -/
+def relayListCodec : Codec (List RelayAddress) :=
+  iso (seq (uint 1) fun n => list relayAddressCodec n) (fun p => p.2) (fun l => (l.length, l))
+    (by
+      intro ⟨n, l⟩ ⟨_, h⟩
+      simp only at h ⊢
+      rw [list_wf_length _ n l h])
+
+/-- A valid RelayList. -/
+def validRelayListCodec : Codec (List RelayAddress) := filter relayListCodec relayListValid
+
+/-- Contact: `uint8 suite`, `node_id[32]`, a valid RelayList. -/
+def contactCodec : Codec Contact :=
+  iso (seq (enumCodec Suite.toByte Suite.ofByte (fun _ _ h => Suite.toByte_of_ofByte h)
+              (fun _ => true)) fun _ =>
+       seq (bytes 32) fun _ => validRelayListCodec)
+    (fun ⟨s, n, l⟩ => ⟨s, n, l⟩) (fun c => (c.suite, c.nodeId, c.relays))
+    (by intro ⟨s, n, l⟩ _; rfl)
+
+/-- RetrieveBody for suite `s`. -/
+def retrieveCodec (s : Suite) : Codec RetrieveBody :=
+  iso (seq (bytes (Nik s)) fun _ => seq relayAddressCodec fun _ => bytes (Nsig s))
+    (fun ⟨ik, r, sg⟩ => ⟨ik, r, sg⟩) (fun b => (b.ik, b.relay, b.signature))
+    (by intro ⟨ik, r, sg⟩ _; rfl)
+
 /-- Content of the given type and length. -/
 def contentCodec (ct cl : Nat) : Codec Content :=
   if ct = 1 ∧ 32 ≤ cl then
@@ -237,6 +388,12 @@ def contentCodec (ct cl : Nat) : Codec Content :=
   else if ct = 3 ∧ cl = 32 then
     iso (bytes 32) (fun d => .request d) (fun | .request d => d | _ => default)
       (by intro _ _; rfl)
+  else if ct = 4 ∧ 8 ≤ cl then
+    iso (bytes cl) (fun m => .notice m) (fun | .notice m => m | _ => default)
+      (by intro _ _; rfl)
+  else if ct = 5 ∧ 6 ≤ cl then
+    iso (exact cl validRelayListCodec) (fun l => .relayList l)
+      (fun | .relayList l => l | _ => default) (by intro _ _; rfl)
   else fail
 
 /-- Prekey Record (any kind byte; validity is checked separately). -/
@@ -279,6 +436,34 @@ def bundleCodec (s : Suite) : Codec BundleBody :=
     (fun b => (b.ik, b.signedPrekey, b.hasOneTimePrekey, b.oneTimePrekey))
     (by intro ⟨ik, sp, h, o⟩ _; rfl)
 
+/-- RevocationBody for suite `s`: `body_length` is `Nik + Nsig`. -/
+def revocationCodec (s : Suite) : Codec RevocationBody :=
+  iso (seq (bytes (Nik s)) fun _ => bytes (Nsig s))
+    (fun ⟨ik, sg⟩ => ⟨ik, sg⟩) (fun b => (b.ik, b.signature))
+    (by intro ⟨ik, sg⟩ _; rfl)
+
+/-- RotationBody for suite `s` and `body_length = L`. Every field before
+    `successor` has a size fixed by `s`; `successor` is the rest of the body.
+    A body of `L` bytes parses only if `L` is at least `Nik + 33 + Nsig`
+    ("`body_length` MUST be at least `Nik + 33 + Nsig`"). The parsing does not
+    depend on `new_suite`, nor on the suites the receiver supports. -/
+def rotationCodec (s : Suite) (L : Nat) : Codec RotationBody :=
+  iso (seq (bytes (Nik s)) fun _ =>
+       seq (uint 1) fun _ =>
+       seq (bytes 32) fun _ =>
+       seq (bytes (Nsig s)) fun _ =>
+       bytes (L - Nik s - 33 - Nsig s))
+    (fun ⟨ik, ns, nn, sg, sc⟩ => ⟨ik, ns, nn, sg, sc⟩)
+    (fun b => (b.ik, b.newSuite, b.newNodeId, b.signature, b.successor))
+    (by intro ⟨ik, ns, nn, sg, sc⟩ _; rfl)
+
+/-- The Successor structure for the suite `ns` of the successor. -/
+def successorCodec (ns : Suite) : Codec Successor :=
+  iso (seq (bytes (Nik ns)) fun _ => bytes (Nsig ns))
+    (fun ⟨ik, sg⟩ => ⟨ik, sg⟩) (fun x => (x.newIk, x.newSignature))
+    (by intro ⟨ik, sg⟩ _; rfl)
+
+/-- The body of a message of type `t`, suite `s` and `body_length = L`. -/
 def bodyCodec (t : MsgType) (s : Suite) (L : Nat) : Codec Body :=
   match t with
   | .sealed => iso (sealedBodyCodec s L) .sealed
@@ -289,6 +474,20 @@ def bodyCodec (t : MsgType) (s : Suite) (L : Nat) : Codec Body :=
       (fun | .fetch b => b | _ => default) (by intro _ _; rfl)
   | .bundle => iso (bundleCodec s) .bundle
       (fun | .bundle b => b | _ => default) (by intro _ _; rfl)
+  | .revocation => iso (revocationCodec s) .revocation
+      (fun | .revocation b => b | _ => default) (by intro _ _; rfl)
+  | .rotation => iso (rotationCodec s L) .rotation
+      (fun | .rotation b => b | _ => default) (by intro _ _; rfl)
+  | .retrieveRequest => iso (bytes 32) .retrieveRequest
+      (fun | .retrieveRequest b => b | _ => default) (by intro _ _; rfl)
+  | .challenge => iso (bytes 32) .challenge
+      (fun | .challenge b => b | _ => default) (by intro _ _; rfl)
+  | .retrieve => iso (retrieveCodec s) .retrieve
+      (fun | .retrieve b => b | _ => default) (by intro _ _; rfl)
+  | .retrievalEnd => iso (seq (uint 4) fun _ => uint 4) (fun p => .retrievalEnd p.1 p.2)
+      (fun | .retrievalEnd b k => (b, k) | _ => default) (by intro _ _; rfl)
+  | .retrievalAck => iso (uint 4) .retrievalAck
+      (fun | .retrievalAck b => b | _ => default) (by intro _ _; rfl)
 
 /-- A complete PQSM message: Outer Header, then a body of exactly `body_length`
     bytes, parsed according to `type` and `suite`. -/
@@ -310,6 +509,18 @@ def decodeMessage (supported : Suite → Bool) (b : Bytes) : Option PqsmMessage 
   decodeFull (messageCodec supported) b
 def decodeInner (s : Suite) (b : Bytes) : Option InnerMessage := decodeFull (innerCodec s) b
 def decodeRecord (s : Suite) (b : Bytes) : Option PrekeyRecord := decodeFull (recordCodec s) b
+/-- The Successor structure of a Rotation, for a receiver that supports the
+    suite `ns` of the successor: exactly `Nik' + Nsig'` bytes. -/
+def decodeSuccessor (ns : Suite) (b : Bytes) : Option Successor :=
+  decodeFull (successorCodec ns) b
+def encodeRelayAddress (a : RelayAddress) : Bytes := relayAddressCodec.enc a
+def encodeRelayList (l : List RelayAddress) : Bytes := relayListCodec.enc l
+def encodeContact (c : Contact) : Bytes := contactCodec.enc c
+/-- A complete valid RelayList (the content of a Relay List). -/
+def decodeRelayList (b : Bytes) : Option (List RelayAddress) := decodeFull validRelayListCodec b
+/-- A complete Contact (binary form; the text form `pqsm1:` + base64url is
+    not modelled). -/
+def decodeContact (b : Bytes) : Option Contact := decodeFull contactCodec b
 def decodeContent (ct : Nat) (b : Bytes) : Option Content :=
   decodeFull (contentCodec ct b.length) b
 
@@ -319,6 +530,7 @@ def WfMessage (supported : Suite → Bool) (m : PqsmMessage) : Prop := (messageC
 def WfInner (s : Suite) (m : InnerMessage) : Prop := (innerCodec s).wf m
 def WfRecord (s : Suite) (r : PrekeyRecord) : Prop := (recordCodec s).wf r
 
+/-- Encoding does not depend on the receiver's set of supported suites. -/
 theorem messageCodec_enc (sup : Suite → Bool) : (messageCodec sup).enc = encodeMessage := rfl
 theorem headerCodec_enc (sup : Suite → Bool) : (headerCodec sup).enc = encodeHeader := rfl
 theorem innerCodec_enc (s : Suite) : (innerCodec s).enc = encodeInner s := rfl

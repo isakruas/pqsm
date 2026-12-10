@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build and test the PQSM PoC inside the Docker image (BoringSSL pinned).
+# Build and test the PQSM implementation inside the Docker image (BoringSSL pinned).
 #   ./run.sh            build image, then: g++ and clang++ builds (-Werror) + ctest,
 #                       ASan/UBSan build + ctest, libFuzzer run (FUZZ_SECONDS, default 120)
 #   FUZZ_SECONDS=0 ./run.sh   skip fuzzing

@@ -13,7 +13,10 @@
                        and T8 (`T8_prekey_authenticity_unique`).
   * `Crypto.Correct` — used by T4 (completeness) and T5 (non-vacuity).
   T1, T2, T3, T7, `T8_bundle_replay_rejected` and the relay part of T8 use no
-  cryptographic hypothesis.
+  cryptographic hypothesis. For T9 see `Pqsm/Theorems/Retirement.lean`:
+  `T9_retirement_authentic*` use `Unforgeable` (and `NodeIdInjective` for the
+  `_unique` form), the completeness theorems use `Crypto.Correct`, the rest
+  use no cryptographic hypothesis.
 -/
 import Pqsm.Format
 
@@ -31,9 +34,9 @@ structure Crypto where
   /-- KEM `GenerateKeyPair` from randomness: returns `(sk, pk)` (pk serialized). -/
   kemKeyGen : Suite → Bytes → Bytes × Bytes
   /-- "`prekey_pk` is a valid public key for the KEM" (spec "Prekey Records"):
-      `Npk` bytes long, ML-KEM encapsulation key passes FIPS 203 §7.2, and the
-      traditional component is valid (any 32 bytes for X25519; an uncompressed
-      on-curve point other than infinity for P-256/P-384). Kept abstract. -/
+      `Npk` bytes long and the ML-KEM encapsulation key passes the check of
+      FIPS 203 §7.2; the X25519 component can be any 32-byte string. Kept
+      abstract. -/
   validPublicKey : Suite → Bytes → Bool
   /-- HPKE `SetupBaseS(pkR, info)` with randomness: returns `(enc, context)`. -/
   setupBaseS : Suite → Bytes → Bytes → Bytes → Bytes × Bytes
@@ -77,6 +80,30 @@ def prekeySignedData (s : Suite) (nid : Bytes) (r : PrekeyRecord) : Bytes :=
   ascii "PQSM-v1-prekey" ++ [0] ++ u8 s.toByte ++ nid ++ u8 r.kind ++ u32 r.prekeyId
     ++ u64 r.notAfter ++ r.prekeyPk
 
+/-- `revocation_signed_data = "PQSM-v1-revocation" || 0x00 || uint8(Suite) || NodeID`
+    (spec "Revocation"). -/
+def revocationSignedData (s : Suite) (nid : Bytes) : Bytes :=
+  ascii "PQSM-v1-revocation" ++ [0] ++ u8 s.toByte ++ nid
+
+/-- `rotation_signed_data = "PQSM-v1-rotation" || 0x00 || uint8(Suite) || NodeID
+     || uint8(new_suite) || new_node_id || SHA256(successor)` (spec "Rotation").
+    `new_suite` is the byte of the body, `new_node_id` the field of the body,
+    `succHash` the hash of the complete `successor` field. -/
+def rotationSignedData (s : Suite) (nid : Bytes) (newSuite : Nat) (newNid : Bytes)
+    (succHash : Bytes) : Bytes :=
+  ascii "PQSM-v1-rotation" ++ [0] ++ u8 s.toByte ++ nid ++ u8 newSuite ++ newNid ++ succHash
+
+/-- `retrieve_signed_data = "PQSM-v1-retrieve" || 0x00 || uint8(Suite) || NodeID
+    || challenge || relay` (spec "Retrieval Messages"). -/
+def retrieveSignedData (s : Suite) (nid challenge : Bytes) (relay : RelayAddress) : Bytes :=
+  ascii "PQSM-v1-retrieve" ++ [0] ++ u8 s.toByte ++ nid ++ challenge ++ encodeRelayAddress relay
+
+/-- `successor_signed_data = "PQSM-v1-successor" || 0x00 || uint8(new_suite) ||
+     new_node_id || uint8(Suite) || NodeID` (spec "Rotation"). The arguments are in
+    the same order as for `rotationSignedData`: retired key first. -/
+def successorSignedData (s : Suite) (nid : Bytes) (newSuite : Nat) (newNid : Bytes) : Bytes :=
+  ascii "PQSM-v1-successor" ++ [0] ++ u8 newSuite ++ newNid ++ u8 s.toByte ++ nid
+
 /-- The part of `message_signed_data` after `EnvelopeHeader || enc`. -/
 def innerSignedPart (m : InnerMessage) : Bytes :=
   u8 m.contentType ++ m.sender ++ m.senderIk ++ u64 m.sequence ++ u32 m.contentLength ++ m.content
@@ -103,5 +130,10 @@ def Unforgeable (C : Crypto) (signedBy : Suite → Bytes → Bytes → Prop) : P
 /-- Collision-resistance stand-in: the NodeID hash is injective on identity keys. -/
 def NodeIdInjective (C : Crypto) : Prop :=
   ∀ s ik ik', nodeId C s ik = nodeId C s ik' → ik = ik'
+
+/-- Collision-resistance stand-in for `SHA256(successor)` in
+    `rotation_signed_data`: SHA-256 is injective on `successor` fields. -/
+def SuccessorHashInjective (C : Crypto) : Prop :=
+  ∀ a b : Bytes, C.sha256 a = C.sha256 b → a = b
 
 end Pqsm

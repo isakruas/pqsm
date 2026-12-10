@@ -13,7 +13,7 @@ import Pqsm.FormatLemmas
 namespace Pqsm
 
 /-- T1, any PQSM message (Sealed Message = Outer Header + SealedBody, Publish,
-    Fetch, Bundle): decoding the encoding of a well-formed message gives it back. -/
+    Fetch, Bundle, Revocation, Rotation): decoding the encoding of a well-formed message gives it back. -/
 theorem T1_message_decode_encode (sup : Suite → Bool) (m : PqsmMessage)
     (h : WfMessage sup m) : decodeMessage sup (encodeMessage m) = some m := by
   rw [← messageCodec_enc sup]; exact Codec.decodeFull_enc _ _ h
@@ -57,6 +57,18 @@ theorem T1_bundle (sup : Suite → Bool) (hd : OuterHeader) (bb : BundleBody) (b
     (decodeMessage sup b = some ⟨hd, .bundle bb⟩ → encodeMessage ⟨hd, .bundle bb⟩ = b) :=
   ⟨T1_message_decode_encode sup _, fun h => (T1_message_encode_decode sup b _ h).2⟩
 
+theorem T1_revocation (sup : Suite → Bool) (hd : OuterHeader) (rb : RevocationBody) (b : Bytes) :
+    (WfMessage sup ⟨hd, .revocation rb⟩ →
+      decodeMessage sup (encodeMessage ⟨hd, .revocation rb⟩) = some ⟨hd, .revocation rb⟩) ∧
+    (decodeMessage sup b = some ⟨hd, .revocation rb⟩ → encodeMessage ⟨hd, .revocation rb⟩ = b) :=
+  ⟨T1_message_decode_encode sup _, fun h => (T1_message_encode_decode sup b _ h).2⟩
+
+theorem T1_rotation (sup : Suite → Bool) (hd : OuterHeader) (rb : RotationBody) (b : Bytes) :
+    (WfMessage sup ⟨hd, .rotation rb⟩ →
+      decodeMessage sup (encodeMessage ⟨hd, .rotation rb⟩) = some ⟨hd, .rotation rb⟩) ∧
+    (decodeMessage sup b = some ⟨hd, .rotation rb⟩ → encodeMessage ⟨hd, .rotation rb⟩ = b) :=
+  ⟨T1_message_decode_encode sup _, fun h => (T1_message_encode_decode sup b _ h).2⟩
+
 /-- T1, Inner Message (with the content-type and content_length constraints). -/
 theorem T1_inner (s : Suite) (m : InnerMessage) (b : Bytes) :
     (WfInner s m → decodeInner s (encodeInner s m) = some m) ∧
@@ -70,7 +82,9 @@ theorem T1_record (s : Suite) (r : PrekeyRecord) (b : Bytes) :
     (decodeRecord s b = some r → WfRecord s r ∧ encodeRecord s r = b) :=
   ⟨fun h => Codec.decodeFull_enc _ _ h, fun h => Codec.decodeFull_sound _ h⟩
 
-/-- T1, contents (Data / Acknowledgment / Data Request) of type `ct` and length `cl`. -/
+/-- T1, contents (Data / Acknowledgment / Data Request / Retirement Notice) of
+    type `ct` and length `cl`. The content of a Retirement Notice is the byte
+    string of a complete message, which `decodeMessage` parses (T1 above). -/
 theorem T1_content (ct cl : Nat) (c : Content) (b : Bytes) :
     ((contentCodec ct cl).wf c → ((contentCodec ct cl).enc c).length = cl →
       decodeContent ct ((contentCodec ct cl).enc c) = some c) ∧
@@ -187,5 +201,76 @@ theorem T1_sealed_body_length (sup : Suite → Bool) (b : Bytes) (h : OuterHeade
       exact ⟨hm, hw.1, hw.2.2.2.1, hw.2.2.2.2⟩
     · simp only [sealedBodyCodec, hm, ite_false, Codec.fail] at hw
   all_goals (cases hb.2)
+
+/-- The decoder enforces the Revocation rule `body_length = Nik + Nsig`, with
+    `ik` of `Nik` bytes and `signature` of `Nsig` bytes. -/
+theorem T1_revocation_body_length (sup : Suite → Bool) (b : Bytes) (h : OuterHeader)
+    (rb : RevocationBody) (hd : decodeMessage sup b = some ⟨h, .revocation rb⟩) :
+    h.bodyLength = Nik h.suite + Nsig h.suite ∧
+    rb.ik.length = Nik h.suite ∧ rb.signature.length = Nsig h.suite := by
+  obtain ⟨hw, -⟩ := Codec.decodeFull_sound _ hd
+  simp only [messageCodec, Codec.iso, Codec.seq, Codec.exact] at hw
+  obtain ⟨⟨-, hb, hl⟩, -⟩ := hw
+  cases ht : h.type <;> rw [ht] at hb hl <;> simp only [bodyCodec, Codec.iso] at hb hl
+  case revocation =>
+    obtain ⟨hw, -⟩ := hb
+    rw [revocationCodec_wf] at hw
+    rw [revocationCodec_enc, List.length_append, hw.1, hw.2] at hl
+    exact ⟨hl.symm, hw⟩
+  all_goals (cases hb.2)
+
+/-- The decoder enforces the Rotation rules: `body_length` is at least
+    `Nik + 33 + Nsig`, `ik` has `Nik` bytes, `new_suite` is one byte,
+    `new_node_id` has 32 bytes, `signature` has `Nsig` bytes, and `successor`
+    is the rest of the body. The supported suites play no part: a receiver
+    parses a Rotation whatever its `new_suite`. -/
+theorem T1_rotation_body_length (sup : Suite → Bool) (b : Bytes) (h : OuterHeader)
+    (rb : RotationBody) (hd : decodeMessage sup b = some ⟨h, .rotation rb⟩) :
+    Nik h.suite + 33 + Nsig h.suite ≤ h.bodyLength ∧
+    rb.ik.length = Nik h.suite ∧ rb.newSuite < 256 ∧ rb.newNodeId.length = 32 ∧
+    rb.signature.length = Nsig h.suite ∧
+    rb.successor.length = h.bodyLength - (Nik h.suite + 33 + Nsig h.suite) := by
+  obtain ⟨hw, -⟩ := Codec.decodeFull_sound _ hd
+  simp only [messageCodec, Codec.iso, Codec.seq, Codec.exact] at hw
+  obtain ⟨⟨-, hb, hl⟩, -⟩ := hw
+  cases ht : h.type <;> rw [ht] at hb hl <;> simp only [bodyCodec, Codec.iso] at hb hl
+  case rotation =>
+    obtain ⟨hw, -⟩ := hb
+    rw [rotationCodec_wf] at hw
+    obtain ⟨h1, h2, h3, h4, h5⟩ := hw
+    rw [rotationCodec_enc] at hl
+    simp only [List.length_append, u8, encodeBE_length, h1, h3, h4, h5] at hl
+    refine ⟨by omega, h1, h2, h3, h4, by omega⟩
+  all_goals (cases hb.2)
+
+/-- What a receiver decodes depends on the suites it supports only through the
+    `suite` of the Outer Header: a message that a receiver that supports every
+    suite decodes is decoded, to the same value, by every receiver that
+    supports its `suite`. In particular a Rotation is parsed by a receiver
+    that does not support its `new_suite`. -/
+theorem T1_decode_any_receiver (sup : Suite → Bool) (b : Bytes) (m : PqsmMessage) :
+    decodeMessage sup b = some m ↔
+      decodeMessage (fun _ => true) b = some m ∧ sup m.header.suite = true :=
+  decodeMessage_iff sup b m
+
+/-- The Successor structure of a Rotation: for a receiver that supports the
+    suite `ns` of the successor it has exactly one parsing, of exactly
+    `Nik' + Nsig'` bytes. -/
+theorem T1_successor (ns : Suite) (x : Successor) (b : Bytes) :
+    (x.newIk.length = Nik ns → x.newSignature.length = Nsig ns →
+      decodeSuccessor ns (x.newIk ++ x.newSignature) = some x) ∧
+    (decodeSuccessor ns b = some x →
+      b = x.newIk ++ x.newSignature ∧ x.newIk.length = Nik ns ∧
+      x.newSignature.length = Nsig ns ∧ b.length = Nik ns + Nsig ns) := by
+  constructor
+  · intro h1 h2
+    have := Codec.decodeFull_enc (successorCodec ns) x ((successorCodec_wf ns x).mpr ⟨h1, h2⟩)
+    rwa [successorCodec_enc] at this
+  · intro h
+    obtain ⟨hw, he⟩ := Codec.decodeFull_sound _ h
+    rw [successorCodec_wf] at hw
+    rw [successorCodec_enc] at he
+    refine ⟨he.symm, hw.1, hw.2, ?_⟩
+    rw [← he, List.length_append, hw.1, hw.2]
 
 end Pqsm

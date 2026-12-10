@@ -8,6 +8,17 @@ This is the working area for the individual Internet-Draft, "PQSM: Post-Quantum 
 * [Compare Editor's Copy to Individual Draft](https://isakruas.github.io/pqsm/#go.draft-ruas-cfrg-pqsm.diff)
 
 
+## Repository Layout
+
+* `draft-ruas-cfrg-pqsm.md`: the specification. It is the only source;
+  the two directories below follow it.
+* [`formal/`](formal/README.md): a model of the specification in Lean 4,
+  with machine-checked proofs of properties of the message formats and of
+  the processing rules.
+* [`poc/`](poc/README.md): a proof-of-concept implementation in C++ on
+  BoringSSL, with tests, a fuzzer and test vectors.
+
+
 ## Contributing
 
 See the
@@ -27,4 +38,12 @@ $ make
 
 Command line usage requires that you have the necessary software installed.  See
 [the instructions](https://github.com/martinthomson/i-d-template/blob/main/doc/SETUP.md).
+
+Without that software, the same build runs in the container image of the
+template:
+
+```sh
+$ docker run --rm -v "$PWD":/work -w /work --entrypoint make \
+    ghcr.io/martinthomson/i-d-template-action:latest
+```
 

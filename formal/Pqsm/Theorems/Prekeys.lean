@@ -56,23 +56,21 @@ theorem T8_prekey_authenticity {C : Crypto} {signedBy : Suite → Bytes → Byte
 /-- T8 (lifetimes, spec "Prekey Records"). A Bundle accepted by
     `validateBundle` at time `now` has a signed prekey with
     `now < not_after ≤ now + 2592000` and a one-time prekey (if any) with
-    `now < not_after`, and all its prekey keys pass `validPublicKey`. -/
+    `now < not_after ≤ now + 2592000` (the spec now bounds both kinds), and
+    all its prekey keys pass `validPublicKey`. -/
 theorem T8_bundle_lifetimes {C : Crypto} {now : Nat} {N : Bytes} {X : Suite} {M : Bytes}
     {b : BundleBody} (h : validateBundle C now N X M = some b) :
     now < b.signedPrekey.notAfter ∧ b.signedPrekey.notAfter ≤ now + maxSignedLifetime ∧
     C.validPublicKey X b.signedPrekey.prekeyPk = true ∧
-    ∀ r, b.oneTimePrekey = some r → now < r.notAfter ∧ C.validPublicKey X r.prekeyPk = true := by
-  obtain ⟨-, hsp, hk, hotp⟩ := validateBundle_some h
-  simp only [validRecord, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq,
-    bne_iff_ne, ne_eq] at hsp
-  refine ⟨hsp.1.1.1.2, ?_, hsp.1.2, ?_⟩
-  · rcases hsp.1.1.2 with h1 | h1
-    · exact absurd hk h1
-    · exact h1
+    ∀ r, b.oneTimePrekey = some r → now < r.notAfter ∧ C.validPublicKey X r.prekeyPk = true ∧
+      r.notAfter ≤ now + maxSignedLifetime := by
+  obtain ⟨-, hsp, -, hotp⟩ := validateBundle_some h
+  simp only [validRecord, Bool.and_eq_true, decide_eq_true_eq] at hsp
+  refine ⟨hsp.1.1.1.2, hsp.1.1.2, hsp.1.2, ?_⟩
   · intro r hr
     have := (hotp r hr).1
     simp only [validRecord, Bool.and_eq_true, decide_eq_true_eq] at this
-    exact ⟨this.1.1.1.2, this.1.2⟩
+    exact ⟨this.1.1.1.2, this.1.2, this.1.1.2⟩
 
 /-- T8 (prekey authenticity, unique holder). Additionally under
     `NodeIdInjective`: for EVERY identity key whose hash is `N`, its holder
@@ -104,29 +102,19 @@ theorem T8_bundle_answers_fetch {C : Crypto} {signedBy : Suite → Bytes → Byt
     nodeId C s.suite b.ik = N ∧
     ∀ r, (r = b.signedPrekey ∨ b.oneTimePrekey = some r) →
       signedBy s.suite b.ik (prekeySignedData s.suite N r) := by
-  obtain ⟨rfl, hN, hv⟩ := processBundle_some (receiveDetailed_bundle h)
+  obtain ⟨rfl, hN, hv, -⟩ := processBundle_some (receiveDetailed_bundle h)
   exact ⟨hN, rfl, hv, T8_prekey_authenticity hUF hv⟩
 
 theorem receiveDetailed_bundle_header {C : Crypto} {rl : RateLimit} {now : Nat} {s s' : State} {M N : Bytes}
     {b : BundleBody} (h : receiveDetailed C rl now s M = some (s', .bundle N b)) :
     ∃ hd body, 8 ≤ M.length ∧ (headerCodec (· == s.suite)).dec M = some (hd, body) ∧
       body.length = hd.bodyLength ∧ hd.type = .bundle := by
-  unfold receiveDetailed at h
-  split at h
-  · cases h
-  · rename_i h8
-    split at h
-    · cases h
-    · rename_i hd body hh
-      split at h
-      · cases h
-      · rename_i hl
-        split at h
-        · rename_i ht
-          exact ⟨hd, body, by omega, hh, by omega, ht⟩
-        · split at h
-          · cases h
-          · cases hr : receiveSealedDetailed C rl now s M <;> rw [hr] at h <;> simp at h
+  obtain ⟨hd, body, h8, hh, hl, hc⟩ := receiveDetailed_cases' h
+  refine ⟨hd, body, h8, hh, hl, ?_⟩
+  rcases hc with ⟨_, e, -⟩ | ⟨_, _, -, ht, -⟩ | ⟨_, _, e, -⟩
+  · cases e
+  · exact ht
+  · cases e
 
 /-- A Bundle that was accepted for `N` is rejected by any node state of the same
     suite in which no Fetch for `N` is outstanding. -/
@@ -147,16 +135,13 @@ theorem bundle_rejected_unless_pending {C : Crypto} {rl : RateLimit} {now : Nat}
     · rename_i bb hbb
       simp only [Option.bind_eq_some_iff, check_eq_some, pure, Option.some.injEq,
         Prod.mk.injEq] at hp
-      obtain ⟨-, -, -, -, -, hNN, -⟩ := hp
+      obtain ⟨-, -, -, -, -, -, -, hNN, -⟩ := hp
       subst hNN
       simp [check]
       intro hm; exact absurd hm hN
     · cases hp
-  unfold receiveDetailed
-  have h8' : ¬ M.length < 8 := by omega
-  simp only [h8', ↓reduceIte]
-  rw [hts, hh]
-  simp only [hl, ne_eq, not_true_eq_false, ↓reduceIte, ht, hp2, Option.map_none]
+  rw [receiveDetailed_eq (s := t) h8 (by rw [hts]; exact hh) hl]
+  simp only [ht, ↓reduceIte, hp2, Option.map_none]
 
 /-- T8 (node, "until a Bundle answering it is accepted"). If the Fetch for `N`
     was outstanding only once, the same Bundle is rejected when received again
@@ -167,7 +152,8 @@ theorem T8_bundle_replay_rejected {C : Crypto} {rl : RateLimit} {now : Nat} {s s
     receiveDetailed C rl now' s' M = none := by
   obtain ⟨rfl, -, -⟩ := processBundle_some (receiveDetailed_bundle h)
   exact bundle_rejected_unless_pending h
-    ({ s with pendingFetches := s.pendingFetches.erase N } : State) rfl hOnce now'
+    ({ s with pendingFetches := s.pendingFetches.erase N,
+              bundles := s.bundles ++ [(N, b)] } : State) rfl hOnce now'
 
 /-- T8 (node, local timeout). After the node drops the outstanding Fetch for
     `N` (`dropFetch`), and no other Fetch for `N` is outstanding, no Bundle
@@ -194,7 +180,8 @@ theorem T8_bundle_replay_rejected_after_timeouts {C : Crypto} {rl : RateLimit} {
     | cons d ds ih =>
       intro t h1 h2
       exact ih (dropFetch t d) h1 (fun hm => h2 ((List.erase_sublist).subset hm))
-  obtain ⟨k1, k2⟩ := key drops ({ s with pendingFetches := s.pendingFetches.erase N } : State)
+  obtain ⟨k1, k2⟩ := key drops ({ s with pendingFetches := s.pendingFetches.erase N,
+                                          bundles := s.bundles ++ [(N, b)] } : State)
     rfl hOnce
   exact bundle_rejected_unless_pending h _ k1 k2 now'
 
@@ -215,13 +202,13 @@ theorem T8_relay_forward (R : Relay) (M dst M' : Bytes) (hf : relayForward R M =
 /-! ## Relay: a one-time prekey is never in two Bundles -/
 
 def EntryInv (e : RelayEntry) : Prop :=
-  (e.oneTime.map (·.prekeyId)).Nodup ∧ ∀ x ∈ e.oneTime, x.prekeyId ∈ e.everStored
+  (e.oneTime.map (·.prekeyId)).Nodup ∧ ∀ x ∈ e.oneTime, x.prekeyId ∈ e.everStored.map (·.1)
 
 def RelayInv (R : Relay) : Prop := ∀ s n, EntryInv (R.store s n)
 
 /-- Every handed-out one-time prekey id is remembered and no longer stored. -/
 def LogInv (R : Relay) (log : List (Suite × Bytes × Nat)) : Prop :=
-  ∀ x ∈ log, x.2.2 ∈ (R.store x.1 x.2.1).everStored ∧
+  ∀ x ∈ log, x.2.2 ∈ (R.store x.1 x.2.1).everStored.map (·.1) ∧
     x.2.2 ∉ (R.store x.1 x.2.1).oneTime.map (·.prekeyId)
 
 /-- The one-time prekeys contained in a list of sent Bundles. -/
@@ -229,17 +216,19 @@ def otpLog (l : List (Nat × Suite × Bytes × BundleBody)) : List (Suite × Byt
   l.filterMap fun x => x.2.2.2.oneTimePrekey.map fun o => (x.2.1, x.2.2.1, o.prekeyId)
 
 theorem addOneTime_spec (valid : PrekeyRecord → Bool) : ∀ (rs otps : List PrekeyRecord)
-    (ever : List Nat), (otps.map (·.prekeyId)).Nodup → (∀ x ∈ otps, x.prekeyId ∈ ever) →
+    (ever : List (Nat × Nat)), (otps.map (·.prekeyId)).Nodup →
+    (∀ x ∈ otps, x.prekeyId ∈ ever.map (·.1)) →
     let r := addOneTime valid rs (otps, ever)
-    (r.1.map (·.prekeyId)).Nodup ∧ (∀ x ∈ r.1, x.prekeyId ∈ r.2) ∧ (∀ i ∈ ever, i ∈ r.2) ∧
-    (∀ x ∈ r.1, x ∈ otps ∨ x.prekeyId ∉ ever)
+    (r.1.map (·.prekeyId)).Nodup ∧ (∀ x ∈ r.1, x.prekeyId ∈ r.2.map (·.1)) ∧
+    (∀ i ∈ ever.map (·.1), i ∈ r.2.map (·.1)) ∧
+    (∀ x ∈ r.1, x ∈ otps ∨ x.prekeyId ∉ ever.map (·.1))
   | [], otps, ever, h1, h2 => ⟨h1, h2, fun _ h => h, fun x hx => Or.inl hx⟩
   | r :: rs, otps, ever, h1, h2 => by
     simp only [addOneTime]
     split
     · rename_i hc
       simp only [Bool.and_eq_true, Bool.not_eq_true'] at hc
-      have hnot : r.prekeyId ∉ ever := by
+      have hnot : r.prekeyId ∉ ever.map (·.1) := by
         intro hm; have := List.contains_iff_mem.mpr hm; rw [hc.2] at this; cases this
       have h1' : ((otps ++ [r]).map (·.prekeyId)).Nodup := by
         rw [List.map_append, List.nodup_append]
@@ -250,7 +239,8 @@ theorem addOneTime_spec (valid : PrekeyRecord → Bool) : ∀ (rs otps : List Pr
         simp only [List.mem_map] at ha
         obtain ⟨x, hx, rfl⟩ := ha
         intro he; exact hnot (he ▸ h2 x hx)
-      have h2' : ∀ x ∈ otps ++ [r], x.prekeyId ∈ r.prekeyId :: ever := by
+      have h2' : ∀ x ∈ otps ++ [r],
+          x.prekeyId ∈ ((r.prekeyId, r.notAfter) :: ever).map (·.1) := by
         intro x hx
         simp only [List.mem_append, List.mem_singleton] at hx
         rcases hx with hx | rfl
@@ -276,6 +266,8 @@ theorem publish_inv (C : Crypto) (now : Nat) (R : Relay) (s : Suite) (p : Publis
     RelayInv (relayPublish C now R s p) ∧ LogInv (relayPublish C now R s p) log := by
   simp only [relayPublish]
   generalize hnid : nodeId C s p.ik = nid
+  split
+  · exact ⟨hR, hL⟩
   obtain ⟨i1, i2, i3, i4⟩ := addOneTime_spec (validRecord C now s p.ik nid) p.oneTimePrekeys
     (R.store s nid).oneTime (R.store s nid).everStored (hR s nid).1 (hR s nid).2
   constructor
@@ -375,27 +367,80 @@ theorem fetch_inv (now : Nat) (R : Relay) (s : Suite) (n : Bytes)
       log hf rfl hR hL
     simp [otpLog]; exact ⟨a, b, hN⟩
 
+/-- The Bundles among the answers of `relayAnswer` are those of `relayFetch`,
+    and there is none for a retired Node Identifier. -/
+theorem relayAnswer_bundles (now : Nat) (R : Relay) (s : Suite) (n : Bytes) :
+    (((relayAnswer now R s n).2.map fun b => (now, s, n, b)).bind bundleOut) =
+      if (R.store s n).retStatus.isSome then none
+      else (relayFetch now R s n).2.map fun b => (now, s, n, b) := by
+  unfold relayAnswer
+  split
+  · rfl
+  · show ((Option.map RelayOutput.bundle (relayFetch now R s n).2).map _).bind bundleOut = _
+    cases (relayFetch now R s n).2 <;> rfl
+
+theorem relayAnswer_fst (now : Nat) (R : Relay) (s : Suite) (n : Bytes) :
+    (relayAnswer now R s n).1 =
+      if (R.store s n).retStatus.isSome then R else (relayFetch now R s n).1 := by
+  unfold relayAnswer; split <;> rfl
+
+/-- Accepting a Retirement message deletes Prekey Records and keeps the
+    remembered ids, so it preserves both invariants. -/
+theorem retire_inv (C : Crypto) (R : Relay) (s : Suite) (body : Body) (M : Bytes)
+    (log : List (Suite × Bytes × Nat)) (hR : RelayInv R) (hL : LogInv R log) :
+    RelayInv (relayRetire C R s body M) ∧ LogInv (relayRetire C R s body M) log := by
+  unfold relayRetire
+  split
+  · exact ⟨hR, hL⟩
+  · simp only
+    split
+    · exact ⟨hR, hL⟩
+    · exact shrink_inv R s _ _ log (List.nil_sublist _) rfl hR hL
+
 theorem step_inv (C : Crypto) (now : Nat) (R : Relay) (M : Bytes)
     (log : List (Suite × Bytes × Nat)) (hR : RelayInv R) (hL : LogInv R log) (hN : log.Nodup) :
     let r := relayStep C now R M
-    RelayInv r.1 ∧ LogInv r.1 (log ++ otpLog r.2.toList) ∧ (log ++ otpLog r.2.toList).Nodup := by
+    RelayInv r.1 ∧ LogInv r.1 (log ++ otpLog (r.2.bind bundleOut).toList) ∧
+      (log ++ otpLog (r.2.bind bundleOut).toList).Nodup := by
   simp only [relayStep]
   split
   · rename_i h p _
     obtain ⟨a, b⟩ := publish_inv C now R h.suite p log hR hL
     simp [otpLog]; exact ⟨a, b, hN⟩
   · rename_i h f _
-    exact fetch_inv now R h.suite f.nodeId log hR hL hN
+    simp only [relayAnswer_bundles, relayAnswer_fst]
+    split
+    · simp [otpLog]; exact ⟨hR, hL, hN⟩
+    · exact fetch_inv now R h.suite f.nodeId log hR hL hN
+  · rename_i h b _
+    obtain ⟨a, b⟩ := retire_inv C R h.suite (.revocation b) M log hR hL
+    simp [otpLog]; exact ⟨a, b, hN⟩
+  · rename_i h b _
+    obtain ⟨a, b⟩ := retire_inv C R h.suite (.rotation b) M log hR hL
+    simp [otpLog]; exact ⟨a, b, hN⟩
+  · rename_i h sb _
+    have hb : ((relaySealed now R h.suite sb.receiver M).2.map
+        fun b => (now, h.suite, sb.receiver, b)).bind bundleOut = none := by
+      unfold relaySealed; simp only; split <;> rfl
+    rw [hb]
+    have hi : RelayInv (relaySealed now R h.suite sb.receiver M).1 ∧
+        LogInv (relaySealed now R h.suite sb.receiver M).1 log := by
+      unfold relaySealed; simp only
+      split
+      · exact ⟨hR, hL⟩
+      · exact shrink_inv R _ _ _ log (List.Sublist.refl _) rfl hR hL
+    simp [otpLog]; exact ⟨hi.1, hi.2, hN⟩
   · simp [otpLog]; exact ⟨hR, hL, hN⟩
 
 theorem run_nodup (C : Crypto) : ∀ (tr : List (Nat × Bytes)) (R : Relay)
     (log : List (Suite × Bytes × Nat)), RelayInv R → LogInv R log → log.Nodup →
     (log ++ otpLog (relayRun C R tr).2).Nodup
-  | [], R, log, _, _, hN => by simp [relayRun, otpLog]; exact hN
+  | [], R, log, _, _, hN => by simp [relayRun_nil, otpLog]; exact hN
   | (now, M) :: tr, R, log, hR, hL, hN => by
     obtain ⟨a, b, c⟩ := step_inv C now R M log hR hL hN
     have := run_nodup C tr _ _ a b c
-    simp only [relayRun, otpLog, List.filterMap_append] at this ⊢
+    rw [relayRun_cons]
+    simp only [otpLog, List.filterMap_append] at this ⊢
     simpa [List.append_assoc] using this
 
 /-- T8 (relay). Starting from a relay with empty storage, along any trace of
@@ -444,22 +489,33 @@ theorem fetch_fresh (now : Nat) (R : Relay) (s : Suite) (n : Bytes) (b : BundleB
 theorem T8_relay_no_expired (C : Crypto) : ∀ (R : Relay) (tr : List (Nat × Bytes)),
     ∀ x ∈ (relayRun C R tr).2, x.1 < x.2.2.2.signedPrekey.notAfter ∧
       ∀ o, x.2.2.2.oneTimePrekey = some o → x.1 < o.notAfter
-  | R, [] => by simp [relayRun]
+  | R, [] => by simp [relayRun_nil]
   | R, (now, M) :: tr => by
     intro x hx
-    simp only [relayRun, List.mem_append] at hx
+    rw [relayRun_cons] at hx
+    simp only [List.mem_append] at hx
     rcases hx with hx | hx
     · simp only [relayStep] at hx
       split at hx
       · simp at hx
       · rename_i h f _
-        cases hb : (relayFetch now R h.suite f.nodeId).2 with
-        | none => rw [hb] at hx; simp at hx
-        | some b =>
-          rw [hb] at hx
-          simp only [Option.map_some, Option.toList_some, List.mem_singleton] at hx
-          subst hx
-          exact fetch_fresh now R _ _ b hb
+        simp only [relayAnswer_bundles] at hx
+        split at hx
+        · simp at hx
+        · cases hb : (relayFetch now R h.suite f.nodeId).2 with
+          | none => rw [hb] at hx; simp at hx
+          | some b =>
+            rw [hb] at hx
+            simp only [Option.map_some, Option.toList_some, List.mem_singleton] at hx
+            subst hx
+            exact fetch_fresh now R _ _ b hb
+      · simp at hx
+      · simp at hx
+      · rename_i h sb _
+        have hb : ((relaySealed now R h.suite sb.receiver M).2.map
+            fun b => (now, h.suite, sb.receiver, b)).bind bundleOut = none := by
+          unfold relaySealed; simp only; split <;> rfl
+        rw [hb] at hx; simp at hx
       · simp at hx
     · exact T8_relay_no_expired C _ tr x hx
 

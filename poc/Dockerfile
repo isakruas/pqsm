@@ -1,4 +1,4 @@
-# Build environment for the PQSM proof of concept.
+# Build environment for the PQSM implementation.
 # BoringSSL is pinned to a specific commit of its main branch.
 FROM debian:trixie
 

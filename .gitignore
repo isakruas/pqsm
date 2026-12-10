@@ -21,3 +21,4 @@ draft-ruas-cfrg-pqsm.xml
 package-lock.json
 report.xml
 !requirements.txt
+!CMakeLists.txt
