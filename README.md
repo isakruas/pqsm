@@ -11,12 +11,15 @@ This is the working area for the individual Internet-Draft, "PQSM: Post-Quantum 
 ## Repository Layout
 
 * `draft-ruas-cfrg-pqsm.md`: the specification. It is the only source;
-  the two directories below follow it.
+  the directories below follow it.
 * [`formal/`](formal/README.md): a model of the specification in Lean 4,
   with machine-checked proofs of properties of the message formats and of
   the processing rules.
-* [`poc/`](poc/README.md): a proof-of-concept implementation in C++ on
-  BoringSSL, with tests, a fuzzer and test vectors.
+* [`formal/cryptoverif/`](formal/cryptoverif/README.md): a model of the
+  cryptographic core in CryptoVerif, with computational proofs of
+  confidentiality, sender hiding, forward secrecy and authentication.
+* [`poc/`](poc/README.md): the implementation in C++ on BoringSSL (node
+  and relay daemons), with tests, a fuzzer and test vectors.
 
 
 ## Contributing

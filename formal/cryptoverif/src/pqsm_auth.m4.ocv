@@ -1,0 +1,261 @@
+m4_changequote({{,}})m4_dnl
+m4_include(common.m4)m4_dnl
+m4_include(SIG)m4_dnl
+(* GENERATED from src/pqsm_auth.m4.ocv and src/SIG by run.sh: do not edit.
+
+   PQSM, suite SUITENAME: properties that rest on the identity signature.
+
+   One signing oracle per identity key, shared by every context in which
+   the spec signs with it: Prekey Records, Inner Messages
+   (message_signed_data), Retrieves, Revocations, Rotations, and
+   Successors (the successor signs successor_signed_data).
+
+   Queries:
+   (b)  sender authentication and integrity of an accepted Inner Message;
+   (h)  in particular for the Relay List (0x05) and Retirement Notice (0x04)
+        contents;
+   (b') a Prekey Record verified by a sender was published by its owner;
+   (e)  Retrieve authentication: an honest relay accepts a Retrieve only
+        if the key holder signed it for this challenge and this relay;
+   (g)  Retirement authenticity: an accepted Revocation / Rotation for N
+        was signed by N's key holder (with the same successor), and a
+        verified successor was signed by the successor's key holder,
+        naming the same retired Node Identifier.
+   (f)  Domain separation is what makes each of these queries provable
+        while the adversary obtains signatures in all the other contexts
+        from the same key: a signature made in one context is never
+        accepted in another.
+
+   Model: NU honest nodes, each with an identity key of the suite, which
+   the adversary can corrupt at any time (adaptive corruption). The
+   adversary controls the network and every relay except the honest
+   relays of query (e), and chooses all inputs of the honest nodes (whom
+   they send to, the contents, sequence numbers, what to sign). The
+   prekey private keys are given to the adversary: authentication does
+   not depend on them. Each "...H" event is executed only if the claimed
+   signer is an honest node whose identity key is not corrupted at that
+   moment (model-only test). *)
+
+proof {
+  SIGPROOF
+  success
+}
+
+param NU, NB, NS, NR, NP, NQ, NL, NC, NV, NX.
+
+TYPESDECL
+KEMDECL_NOASSUMPTION
+ENCDECL
+
+(* ---------- events ---------- *)
+event Sent(nodeid, nodeid, header, kemct, ctype, seqn, bitstring).
+event AcceptH(nodeid, nodeid, header, kemct, ctype, seqn, bitstring).
+event Published(nodeid, kind, pkid, tstamp, kempk).
+event PrekeyOkH(nodeid, kind, pkid, tstamp, kempk).
+event Retrieve(nodeid, challenge, raddr).
+event RelayAcceptH(raddr, nodeid, challenge).
+event SignedRevocation(nodeid).
+event AcceptRevocationH(nodeid).
+event SignedRotation(nodeid, suite_t, nodeid, bitstring).
+event AcceptRotationH(nodeid, suite_t, nodeid, bitstring).
+event SignedSuccessor(nodeid, suite_t, nodeid).
+event SuccessorOkH(nodeid, suite_t, nodeid).
+
+(* (b) If an honest node r accepts a Sealed Message as coming from the
+   Node Identifier s of an honest node whose identity key is not
+   corrupted at that time, with Envelope Header h (which contains r, the
+   suite, body_length and the prekey), encapsulation e, content type t,
+   sequence q and content c, then s sent exactly that message to r. *)
+query r: nodeid, s: nodeid, h: header, e: kemct, t: ctype, q: seqn, c: bitstring;
+  event(AcceptH(r, s, h, e, t, q, c)) ==> event(Sent(r, s, h, e, t, q, c)).
+
+(* (h) instances of (b) for the Relay List and Retirement Notice contents *)
+query r: nodeid, s: nodeid, h: header, e: kemct, q: seqn, c: bitstring;
+  event(AcceptH(r, s, h, e, CT_RELAYLIST, q, c)) ==> event(Sent(r, s, h, e, CT_RELAYLIST, q, c)).
+query r: nodeid, s: nodeid, h: header, e: kemct, q: seqn, c: bitstring;
+  event(AcceptH(r, s, h, e, CT_RETNOTICE, q, c)) ==> event(Sent(r, s, h, e, CT_RETNOTICE, q, c)).
+
+(* (b') *)
+query n: nodeid, k: kind, i: pkid, a: tstamp, p: kempk;
+  event(PrekeyOkH(n, k, i, a, p)) ==> event(Published(n, k, i, a, p)).
+
+(* (e) injective: distinct accepted Retrieves come from distinct
+   signatures of the node *)
+query a: raddr, n: nodeid, ch: challenge;
+  inj-event(RelayAcceptH(a, n, ch)) ==> inj-event(Retrieve(n, ch, a)).
+
+(* (g) *)
+query n: nodeid;
+  event(AcceptRevocationH(n)) ==> event(SignedRevocation(n)).
+query n: nodeid, ns: suite_t, nn: nodeid, succ: bitstring;
+  event(AcceptRotationH(n, ns, nn, succ)) ==> event(SignedRotation(n, ns, nn, succ)).
+query nn: nodeid, os: suite_t, on: nodeid;
+  event(SuccessorOkH(nn, os, on)) ==> event(SignedSuccessor(nn, os, on)).
+
+m4_dnl Sanity check (run.sh, directory sanity/): with -DREACH=E, add the query
+m4_dnl "event E is never executed", which must NOT be provable: the event of
+m4_dnl each property is reachable, so the property is not vacuous.
+m4_define({{RQ_AcceptH}}, {{query r: nodeid, s: nodeid, h: header, e: kemct, t: ctype, q: seqn, c: bitstring;
+  event(AcceptH(r, s, h, e, t, q, c)) ==> false.}})m4_dnl
+m4_define({{RQ_PrekeyOkH}}, {{query n: nodeid, k: kind, i: pkid, a: tstamp, p: kempk;
+  event(PrekeyOkH(n, k, i, a, p)) ==> false.}})m4_dnl
+m4_define({{RQ_RelayAcceptH}}, {{query a: raddr, n: nodeid, ch: challenge;
+  event(RelayAcceptH(a, n, ch)) ==> false.}})m4_dnl
+m4_define({{RQ_AcceptRevocationH}}, {{query n: nodeid;
+  event(AcceptRevocationH(n)) ==> false.}})m4_dnl
+m4_define({{RQ_AcceptRotationH}}, {{query n: nodeid, ns: suite_t, nn: nodeid, succ: bitstring;
+  event(AcceptRotationH(n, ns, nn, succ)) ==> false.}})m4_dnl
+m4_define({{RQ_SuccessorOkH}}, {{query nn: nodeid, os: suite_t, on: nodeid;
+  event(SuccessorOkH(nn, os, on)) ==> false.}})m4_dnl
+m4_ifdef({{REACH}}, {{(* SANITY CHECK: this query must NOT be provable *)
+m4_indir({{RQ_}}REACH)}})
+
+(* ---------- honest node ---------- *)
+let node(IKPARAMS, pkU: pkey, nidU: nodeid) =
+  (* Publish: a Prekey Record, and the prekey private key. *)
+  (foreach iP <= NP do
+     Opublish(k: kind, i: pkid, a: tstamp) :=
+       ps <-R kemseed;
+       ppk <- kpkgen(ps);
+       event Published(nidU, k, i, a, ppk);
+       return(ppk, IKSIGN(sd(L_prekey, pk_pay(S_OWN, nidU, k, i, a, ppk))), kskgen(ps)))
+  |
+  (* Process a Bundle's Prekey Record ({{processing-bundle}}) *)
+  (foreach iB <= NB do
+     Obundle(rnid: nodeid, rik: pkey, k: kind, i: pkid, a: tstamp, ppk: kempk,
+             psig: signature) :=
+       if NID(rik) = rnid then
+       if idcheck(sd(L_prekey, pk_pay(S_OWN, rnid, k, i, a, ppk)), rik, psig) then
+       find u <= NU suchthat defined(nidN[u]) && rnid = nidN[u] then
+         if defined(corrupted[u]) then return() else
+         event PrekeyOkH(rnid, k, i, a, ppk);
+         return())
+  |
+  (* Send a Sealed Message ({{sending}}, {{encryption}}) to a Bundle
+     chosen by the adversary. *)
+  (foreach iS <= NS do
+     Osend(rnid: nodeid, rik: pkey, k: kind, i: pkid, a: tstamp, ppk: kempk,
+           psig: signature, t: ctype, q: seqn, c: bitstring) :=
+       if NID(rik) = rnid then
+       if idcheck(sd(L_prekey, pk_pay(S_OWN, rnid, k, i, a, ppk)), rik, psig) then
+       let kpair(ss, e) = kencap(ppk) in
+       h <- hdr(S_OWN, rnid, k, i, blen_of(Zc(c)));
+       s <- IKSIGN(sd(L_message, msg_pay(h, e, t, nidU, pkU, q, c)));
+       let kn(key, nonce) = ks(ss, info(S_OWN, rnid, k, i)) in
+       ct <- aenc(inner(t, nidU, pkU, q, c, s), h, key, nonce);
+       event Sent(rnid, nidU, h, e, t, q, c);
+       return(h, e, ct))
+  |
+  (* Receive ({{receiving}}, steps 4 to 12). The adversary holds the
+     prekey private keys, so it can make OpenBase return any plaintext pt
+     for any encapsulation e: it gives the plaintext directly. *)
+  (foreach iR <= NR do
+     Orecv(h: header, e: kemct, pt: bitstring) :=
+       let hdr(=S_OWN, rcv: nodeid, k: kind, i: pkid, bl: blen) = h in
+       if rcv = nidU then
+       let inner(t: ctype, snd: nodeid, sik: pkey, q: seqn, c: bitstring, sg: signature) = pt in
+       if snd = NID(sik) then
+       if snd <> ZERO_ID then
+       if snd <> rcv then
+       if idcheck(sd(L_message, msg_pay(h, e, t, snd, sik, q, c)), sik, sg) then
+       find u <= NU suchthat defined(nidN[u]) && snd = nidN[u] then
+         if defined(corrupted[u]) then return() else
+         event AcceptH(rcv, snd, h, e, t, q, c);
+         return()
+       else
+         return())
+  |
+  (* Sign a Retrieve for any challenge and relay address *)
+  (foreach iQ <= NQ do
+     Oretrieve(ch: challenge, ra: raddr) :=
+       event Retrieve(nidU, ch, ra);
+       return(pkU, ra, IKSIGN(sd(L_retrieve, ret_pay(S_OWN, nidU, ch, ra)))))
+  |
+  (* Sign a Revocation *)
+  (Orevoke() :=
+     event SignedRevocation(nidU);
+     return(IKSIGN(sd(L_revocation, rev_pay(S_OWN, nidU)))))
+  |
+  (* Sign Rotations naming any successor (the spec allows one; more is a
+     stronger adversary) *)
+  (foreach iX <= NX do
+     Orotate(ns: suite_t, nn: nodeid, succ: bitstring) :=
+       event SignedRotation(nidU, ns, nn, succ);
+       return(IKSIGN(sd(L_rotation, rot_pay(S_OWN, nidU, ns, nn, SH(succ))))))
+  |
+  (* Sign, as a successor, successor_signed_data naming any retired key *)
+  (foreach iX2 <= NX do
+     Osuccessor(os: suite_t, on: nodeid) :=
+       event SignedSuccessor(nidU, os, on);
+       return(IKSIGN(sd(L_successor, suc_pay(S_OWN, nidU, os, on)))))
+  |
+  (* Adaptive corruption of the identity key *)
+  (Ocorrupt() :=
+     corrupted: bool <- true;
+     return(IKCORRUPT)).
+
+(* ---------- verification of Retirement messages ({{revocation}},
+   {{rotation}}), as done by any node or relay ---------- *)
+let verifier =
+  (foreach iV <= NV do
+     OverifyRevocation(ik: pkey, sg: signature) :=
+       n <- NID(ik);
+       if idcheck(sd(L_revocation, rev_pay(S_OWN, n)), ik, sg) then
+       find u <= NU suchthat defined(nidN[u]) && n = nidN[u] then
+         if defined(corrupted[u]) then return() else
+         event AcceptRevocationH(n);
+         return())
+  |
+  (foreach iV2 <= NV do
+     OverifyRotation(ik: pkey, ns: suite_t, nn: nodeid, succ: bitstring, sg: signature) :=
+       n <- NID(ik);
+       if idcheck(sd(L_rotation, rot_pay(S_OWN, n, ns, nn, SH(succ))), ik, sg) then
+       find u <= NU suchthat defined(nidN[u]) && n = nidN[u] then
+         if defined(corrupted[u]) then return() else
+         event AcceptRotationH(n, ns, nn, succ);
+         return())
+  |
+  (* Verification of the successor of a Rotation by a receiver that
+     supports new_suite (here: new_suite = the suite of this model) *)
+  (foreach iV3 <= NV do
+     OverifySuccessor(n: nodeid, ns: suite_t, nn: nodeid, succ: bitstring) :=
+       if ns = S_OWN then
+       let succ_enc(nik: pkey, nsg: signature) = succ in
+       if nn = NID(nik) then
+       if idcheck(sd(L_successor, suc_pay(ns, nn, S_OWN, n)), nik, nsg) then
+       find u <= NU suchthat defined(nidN[u]) && nn = nidN[u] then
+         if defined(corrupted[u]) then return() else
+         event SuccessorOkH(nn, S_OWN, n);
+         return()).
+
+(* ---------- honest relay: retrieval ({{retrieval}}) ---------- *)
+let relay(addr: raddr) =
+  foreach iC <= NC do
+    OretrieveRequest(rnid: nodeid) :=
+      ch <-R challenge;
+      return(ch);
+      Oretrieve2(ik: pkey, ra: raddr, sg: signature) :=
+        if NID(ik) = rnid then
+        if ra = addr then
+        if idcheck(sd(L_retrieve, ret_pay(S_OWN, rnid, ch, ra)), ik, sg) then
+        find u <= NU suchthat defined(nidN[u]) && rnid = nidN[u] then
+          if defined(corrupted[u]) then return() else
+          event RelayAcceptH(addr, rnid, ch);
+          return()
+        else
+          return().
+
+process
+  (foreach iU <= NU do
+     Ogen() :=
+       IKGEN
+       nidN: nodeid <- NID(pkN);
+       return(pkN IKLEAK);
+       run node(IKVARS, pkN, nidN))
+  |
+  run verifier
+  |
+  (foreach iL <= NL do
+     OnewRelay(addr: raddr) :=
+       return();
+       run relay(addr))

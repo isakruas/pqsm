@@ -1,0 +1,299 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+(* GENERATED from src/pqsm_conf.m4.ocv and src/sig_s1.m4 by run.sh: do not edit.
+
+   PQSM, suite 0x01 (Ed25519): indistinguishability of the sender and of the
+   content of a Sealed Message, proved as the secrecy of the bit b of a
+   left-or-right test. One query covers
+
+   (a) payload confidentiality      (a test with s0 = s1),
+   (c) sender hiding from the relay (a test with c0 = c1),
+   (d) forward secrecy              (the compromises allowed below).
+
+   Model: NU honest nodes. Each has an identity key, which the adversary
+   can corrupt at any time (adaptive corruption), and which also signs,
+   for the adversary, Retrieves, Revocations, Rotations and Successors on
+   any data. Each node has prekeys of two sorts, chosen by the adversary
+   when the prekey is generated:
+   - "secret" prekeys, whose private key the adversary never obtains:
+     they model prekeys whose private key is deleted before any
+     compromise of the node (a one-time prekey after the message to it
+     was accepted, any prekey after its deletion deadline);
+   - "revealed" prekeys, whose private key is given to the adversary
+     with the Prekey Record (static compromise of prekeys).
+   The kind (signed or one-time) and prekey_id are chosen by the
+   adversary. The adversary can make any honest node send to any Bundle,
+   and make any honest node decrypt any Sealed Message with any of its
+   secret prekeys, any number of times (the deletion of a one-time
+   prekey after use is not modelled, which only helps the adversary);
+   the node then gives the whole decrypted Inner Message to the adversary
+   (more than the protocol reveals).
+
+   Test oracle: the adversary names two honest senders s0, s1, two
+   contents c0, c1 of the same length, sequence numbers q0, q1, a content
+   type, and a Bundle (identity key and Prekey Record) for an honest
+   recipient. Sender s_b verifies the Bundle as in processing-bundle
+   and sends c_b to it as in sending and encryption. The test is
+   answered only if the recipient's identity key is not corrupted when
+   the sender verifies the Bundle, and the prekey is not a revealed
+   prekey. Everything else may be compromised, before or after the test:
+   the identity keys of every node, including the recipient after the
+   test and both senders at any time, and every revealed prekey.
+   Decrypting the exact test output at the recipient is excluded (its
+   content goes to the recipient's application, not to the adversary). *)
+
+proof {
+  crypto uf_cma_corrupt(sign) ikseed;
+  simplify;
+  crypto ind_cca2(kencap) pks;
+  auto
+}
+
+param NU, NP, NPr, ND, NS, NT, NQ, NX.
+
+(* ================= common declarations ================= *)
+
+type nodeid [fixed].        (* 32 bytes *)
+type suite_t [fixed].       (* uint8 Suite *)
+type kind [fixed].          (* uint8 prekey kind *)
+type pkid [fixed].          (* uint32 prekey_id *)
+type tstamp [fixed].        (* uint64 not_after *)
+type seqn [fixed].          (* uint64 sequence *)
+type ctype [fixed].         (* uint8 content_type *)
+type blen [fixed].          (* uint32 body_length *)
+type header [bounded].      (* EnvelopeHeader, 45 bytes *)
+type info_t [bounded].
+type challenge [large,fixed].   (* 32 random bytes *)
+type raddr [bounded].       (* RelayAddress *)
+type digest [fixed].        (* SHA-256 output *)
+type label [fixed].
+
+const S_OWN: suite_t.       (* the suite of the identity keys of this model *)
+const ZERO_ID: nodeid.
+const CT_RELAYLIST: ctype.  (* 0x05 *)
+const CT_RETNOTICE: ctype.  (* 0x04 *)
+
+(* ---------- identity signatures ---------- *)
+(* Identity signature, suite 0x01: Ed25519, deterministic,
+   assumed EUF-CMA (existential unforgeability under chosen-message
+   attacks, multi-key, with adaptive key corruption). *)
+type keyseed [large,fixed].
+type pkey [bounded].
+type skey [bounded].
+type signature [bounded].
+proba Psign.
+proba Psigncoll.
+expand UF_CMA_det_signature(keyseed, pkey, skey, bitstring, signature,
+                            skgen, pkgen, sign, check, Psign, Psigncoll).
+letfun idcheck(m: bitstring, pk: pkey, sg: signature) = check(m, pk, sg).
+
+(* ---------- SHA-256, collision resistant ----------
+   NodeID = SHA256("PQSM-v1-node-id" || 0x00 || uint8(Suite) || IK): the
+   prefix and the suite are fixed for the identity keys of this model.
+   SH(successor) is SHA256 of the complete successor field of a Rotation. *)
+proba Phash.
+expand FixedCollisionResistant_hash_1(pkey, nodeid, NID, Phash).
+proba Phash2.
+expand FixedCollisionResistant_hash_1(bitstring, digest, SH, Phash2).
+
+
+(* ---------- KEM: X-Wing (MLKEM768-X25519), IND-CCA2 ---------- *)
+type kemseed [large,fixed].
+type kempk [bounded].
+type kemsk [bounded].
+type kemss [large,fixed].
+type kemct [bounded].
+type kemout [bounded].
+proba Pkem.
+proba Pkemcoll.
+proba Pctcoll.
+expand IND_CCA2_KEM(kemseed, kempk, kemsk, kemss, kemct, kemout,
+                    kpkgen, kskgen, kencap, kpair, kdecap, kinjbot, Pkem, Pkemcoll, Pctcoll).
+
+(* ---------- HPKE key schedule (base mode, HKDF-SHA256): a PRF keyed by
+   the KEM shared secret, applied to info; its output is (key, base_nonce).
+   This is the key-schedule assumption of Alwen et al., "Analysing the
+   HPKE standard" (Eurocrypt 2021), justified there (keyschedule.prf.ocv
+   in the CryptoVerif distribution) from HKDF-Extract/Expand being PRFs. *)
+type keynonce [large,fixed].
+type aeadkey [large,fixed].
+type aeadnonce [large,fixed].
+proba Pprf.
+expand PRF_1(kemss, info_t, keynonce, ks, Pprf).
+expand random_split_2(keynonce, aeadkey, aeadnonce, kn).
+
+(* ---------- AEAD: ChaCha20Poly1305, IND-CPA and INT-CTXT (nonce-based) ---------- *)
+proba Penc.
+proba Pencctxt.
+expand AEAD_nonce(aeadkey, bitstring, bitstring, header, aeadnonce,
+                  aenc, adec, ainjbot, Z, Penc, Pencctxt).
+
+(* ---------- encodings ----------
+   Every signed byte string is "PQSM-v1-" || label || 0x00 || rest, where
+   the label is one of prekey, message, retrieve, revocation, rotation,
+   successor. No label contains 0x00 and the labels are distinct, so the
+   prefix "PQSM-v1-" || label || 0x00 determines the label: sd below is
+   injective, and the six contexts are disjoint because the six label
+   constants are distinct (CryptoVerif treats distinct constants as
+   distinct). Within one context, every field before the last has a size
+   fixed by the suite or given by an earlier length field, so each payload
+   encoding is injective ([data]). *)
+const L_prekey, L_message, L_retrieve, L_revocation, L_rotation, L_successor: label.
+fun sd(label, bitstring): bitstring [data].
+
+(* uint8(Suite) || NodeID || uint8(kind) || uint32(prekey_id) || uint64(not_after) || prekey_pk *)
+fun pk_pay(suite_t, nodeid, kind, pkid, tstamp, kempk): bitstring [data].
+(* EnvelopeHeader || enc || uint8(content_type) || sender || sender_ik || uint64(sequence)
+   || uint32(content_length) || content *)
+fun msg_pay(header, kemct, ctype, nodeid, pkey, seqn, bitstring): bitstring [data].
+(* uint8(Suite) || NodeID || challenge || relay *)
+fun ret_pay(suite_t, nodeid, challenge, raddr): bitstring [data].
+(* uint8(Suite) || NodeID *)
+fun rev_pay(suite_t, nodeid): bitstring [data].
+(* uint8(Suite) || NodeID || uint8(new_suite) || new_node_id || SHA256(successor) *)
+fun rot_pay(suite_t, nodeid, suite_t, nodeid, digest): bitstring [data].
+(* uint8(new_suite) || new_node_id || uint8(Suite) || NodeID *)
+fun suc_pay(suite_t, nodeid, suite_t, nodeid): bitstring [data].
+(* Successor = new_ik || new_signature *)
+fun succ_enc(pkey, signature): bitstring [data].
+
+(* EnvelopeHeader = Outer Header (version 0x01, type 0x01, suite, flags 0x00,
+   body_length) || receiver || prekey_kind || prekey_id *)
+fun hdr(suite_t, nodeid, kind, pkid, blen): header [data].
+(* info = "PQSM-v1-sealed" || 0x00 || uint8(Suite) || receiver || uint8(prekey_kind)
+   || uint32(prekey_id) *)
+fun info(suite_t, nodeid, kind, pkid): info_t [data].
+(* InnerMessage *)
+fun inner(ctype, nodeid, pkey, seqn, bitstring, signature): bitstring [data].
+
+(* Lengths: Zc(c) is the string of zeroes of the length of c. The Inner
+   Message is 45 + Nik + len(content) + Nsig bytes and body_length is
+   37 + Nenc + len(InnerMessage) + Nt: both depend only on len(content). *)
+fun Zc(bitstring): bitstring.
+fun blen_of(bitstring): blen.   (* applied to Zc(content) *)
+
+
+fun Zinner(bitstring): bitstring.
+equation forall t: ctype, s: nodeid, ik: pkey, q: seqn, c: bitstring, sg: signature;
+  Z(inner(t, s, ik, q, c, sg)) = Zinner(Zc(c)).
+
+query secret b [cv_bit].
+
+(* ---------- honest node ---------- *)
+let node(ikseed_: keyseed, pkU: pkey, nidU: nodeid) =
+  (* Secret prekey and the node's receive oracle for it *)
+  (foreach iP <= NP do
+     OnewPrekey(k: kind, i: pkid, a: tstamp) :=
+       pks <-R kemseed;
+       ppkS: kempk <- kpkgen(pks);
+       return(ppkS, sign(sd(L_prekey, pk_pay(S_OWN, nidU, k, i, a, ppkS)), skgen(ikseed_)));
+       foreach iD <= ND do
+       Odecrypt(h: header, e: kemct, ct: bitstring) :=
+         find u <= NT suchthat defined(th[u], te[u], tct[u]) && h = th[u] && e = te[u] && ct = tct[u] then
+           yield
+         else
+         let hdr(=S_OWN, rcv: nodeid, k2: kind, i2: pkid, bl: blen) = h in
+         if rcv = nidU && k2 = k && i2 = i then
+         let kinjbot(ss) = kdecap(e, kskgen(pks)) in
+         let kn(key, nonce) = ks(ss, info(S_OWN, rcv, k, i)) in
+         let ainjbot(pt) = adec(ct, h, key, nonce) in
+         return(pt))
+  |
+  (* Revealed prekey *)
+  (foreach iPr <= NPr do
+     OnewPrekeyRevealed(kr: kind, ir: pkid, ar: tstamp) :=
+       pkr <-R kemseed;
+       ppkR: kempk <- kpkgen(pkr);
+       return(ppkR, sign(sd(L_prekey, pk_pay(S_OWN, nidU, kr, ir, ar, ppkR)), skgen(ikseed_)), kskgen(pkr)))
+  |
+  (* Send to any Bundle chosen by the adversary *)
+  (foreach iS <= NS do
+     Osend(rnid: nodeid, rik: pkey, k: kind, i: pkid, a: tstamp, ppk: kempk,
+           psig: signature, t: ctype, q: seqn, c: bitstring) :=
+       if NID(rik) = rnid then
+       if idcheck(sd(L_prekey, pk_pay(S_OWN, rnid, k, i, a, ppk)), rik, psig) then
+       let kpair(ss, e) = kencap(ppk) in
+       h <- hdr(S_OWN, rnid, k, i, blen_of(Zc(c)));
+       s <- sign(sd(L_message, msg_pay(h, e, t, nidU, pkU, q, c)), skgen(ikseed_));
+       let kn(key, nonce) = ks(ss, info(S_OWN, rnid, k, i)) in
+       return(h, e, aenc(inner(t, nidU, pkU, q, c, s), h, key, nonce)))
+  |
+  (* The same identity key signs Retrieves, Revocations, Rotations and
+     Successors on data chosen by the adversary *)
+  (foreach iQ <= NQ do
+     Oretrieve(ch: challenge, ra: raddr) :=
+       return(sign(sd(L_retrieve, ret_pay(S_OWN, nidU, ch, ra)), skgen(ikseed_))))
+  |
+  (Orevoke() :=
+     return(sign(sd(L_revocation, rev_pay(S_OWN, nidU)), skgen(ikseed_))))
+  |
+  (foreach iX <= NX do
+     Orotate(ns: suite_t, nn: nodeid, succ: bitstring) :=
+       return(sign(sd(L_rotation, rot_pay(S_OWN, nidU, ns, nn, SH(succ))), skgen(ikseed_))))
+  |
+  (foreach iX2 <= NX do
+     Osuccessor(os: suite_t, on: nodeid) :=
+       return(sign(sd(L_successor, suc_pay(S_OWN, nidU, os, on)), skgen(ikseed_))))
+  |
+  (* Adaptive corruption of the identity key *)
+  (Ocorrupt() :=
+     corrupted: bool <- true;
+     return(ikseed_)).
+
+(* ---------- left-or-right test ---------- *)
+let test(bt: bool) =
+  foreach iT <= NT do
+  Otest(s0: pkey, s1: pkey, q0: seqn, q1: seqn, c0: bitstring, c1: bitstring, t: ctype,
+        rnid: nodeid, rik: pkey, k: kind, i: pkid, a: tstamp, ppk: kempk, psig: signature) :=
+    if Zc(c0) = Zc(c1) then
+    find u0 <= NU suchthat defined(pkN[u0], nidN[u0], ikseed[u0]) && s0 = pkN[u0] then
+    find u1 <= NU suchthat defined(pkN[u1], nidN[u1], ikseed[u1]) && s1 = pkN[u1] then
+    find ur <= NU suchthat defined(nidN[ur]) && rnid = nidN[ur] then
+    (* freshness: the recipient's identity key is not corrupted now *)
+    if defined(corrupted[ur]) then yield else
+    (* the sender verifies the Bundle *)
+    if NID(rik) = rnid then
+    if idcheck(sd(L_prekey, pk_pay(S_OWN, rnid, k, i, a, ppk)), rik, psig) then
+    (* freshness: the prekey is not a revealed prekey *)
+    find ur2 <= NU, jr <= NPr suchthat defined(ppkR[jr, ur2]) && ppk = ppkR[jr, ur2] then
+      yield
+    else
+    let kpair(ss, e) = kencap(ppk) in
+    h <- hdr(S_OWN, rnid, k, i, blen_of(Zc(c0)));
+    pt0 <- inner(t, nidN[u0], pkN[u0], q0, c0,
+                 sign(sd(L_message, msg_pay(h, e, t, nidN[u0], pkN[u0], q0, c0)), skgen(ikseed[u0])));
+    pt1 <- inner(t, nidN[u1], pkN[u1], q1, c1,
+                 sign(sd(L_message, msg_pay(h, e, t, nidN[u1], pkN[u1], q1, c1)), skgen(ikseed[u1])));
+    let kn(key, nonce) = ks(ss, info(S_OWN, rnid, k, i)) in
+    th: header <- h;
+    te: kemct <- e;
+    tct: bitstring <- aenc(if bt then pt1 else pt0, h, key, nonce);
+    return(th, te, tct).
+
+process
+  Ostart() :=
+    b <-R bool;
+    return();
+    ((foreach iU <= NU do
+        Ogen() :=
+          ikseed <-R keyseed;
+          pkN: pkey <- pkgen(ikseed);
+          nidN: nodeid <- NID(pkN);
+          return(pkN );
+          run node(ikseed, pkN, nidN))
+     |
+     run test(b))

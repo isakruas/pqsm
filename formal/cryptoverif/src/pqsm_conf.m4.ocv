@@ -1,0 +1,174 @@
+m4_changequote({{,}})m4_dnl
+m4_include(common.m4)m4_dnl
+m4_include(SIG)m4_dnl
+(* GENERATED from src/pqsm_conf.m4.ocv and src/SIG by run.sh: do not edit.
+
+   PQSM, suite SUITENAME: indistinguishability of the sender and of the
+   content of a Sealed Message, proved as the secrecy of the bit b of a
+   left-or-right test. One query covers
+
+   (a) payload confidentiality      (a test with s0 = s1),
+   (c) sender hiding from the relay (a test with c0 = c1),
+   (d) forward secrecy              (the compromises allowed below).
+
+   Model: NU honest nodes. Each has an identity key, which the adversary
+   can corrupt at any time (adaptive corruption), and which also signs,
+   for the adversary, Retrieves, Revocations, Rotations and Successors on
+   any data. Each node has prekeys of two sorts, chosen by the adversary
+   when the prekey is generated:
+   - "secret" prekeys, whose private key the adversary never obtains:
+     they model prekeys whose private key is deleted before any
+     compromise of the node (a one-time prekey after the message to it
+     was accepted, any prekey after its deletion deadline);
+   - "revealed" prekeys, whose private key is given to the adversary
+     with the Prekey Record (static compromise of prekeys).
+   The kind (signed or one-time) and prekey_id are chosen by the
+   adversary. The adversary can make any honest node send to any Bundle,
+   and make any honest node decrypt any Sealed Message with any of its
+   secret prekeys, any number of times (the deletion of a one-time
+   prekey after use is not modelled, which only helps the adversary);
+   the node then gives the whole decrypted Inner Message to the adversary
+   (more than the protocol reveals).
+
+   Test oracle: the adversary names two honest senders s0, s1, two
+   contents c0, c1 of the same length, sequence numbers q0, q1, a content
+   type, and a Bundle (identity key and Prekey Record) for an honest
+   recipient. Sender s_b verifies the Bundle as in {{processing-bundle}}
+   and sends c_b to it as in {{sending}} and {{encryption}}. The test is
+   answered only if the recipient's identity key is not corrupted when
+   the sender verifies the Bundle, and the prekey is not a revealed
+   prekey. Everything else may be compromised, before or after the test:
+   the identity keys of every node, including the recipient after the
+   test and both senders at any time, and every revealed prekey.
+   Decrypting the exact test output at the recipient is excluded (its
+   content goes to the recipient's application, not to the adversary). *)
+
+m4_dnl Sanity checks (run.sh, directory sanity/): -DNO_IK_FRESH, -DNO_PK_FRESH,
+m4_dnl -DNO_EXCLUDE or -DNO_SAMELEN removes one freshness condition; each
+m4_dnl removal allows a trivial attack, so the query must then NOT be provable.
+proof {
+  SIGPROOF
+  simplify;
+  crypto ind_cca2(kencap) pks;
+  auto
+}
+
+param NU, NP, NPr, ND, NS, NT, NQ, NX.
+
+TYPESDECL
+KEMDECL
+ENCDECL
+
+fun Zinner(bitstring): bitstring.
+equation forall t: ctype, s: nodeid, ik: pkey, q: seqn, c: bitstring, sg: signature;
+  Z(inner(t, s, ik, q, c, sg)) = Zinner(Zc(c)).
+
+query secret b [cv_bit].
+
+(* ---------- honest node ---------- *)
+let node(IKPARAMS, pkU: pkey, nidU: nodeid) =
+  (* Secret prekey and the node's receive oracle for it *)
+  (foreach iP <= NP do
+     OnewPrekey(k: kind, i: pkid, a: tstamp) :=
+       pks <-R kemseed;
+       ppkS: kempk <- kpkgen(pks);
+       return(ppkS, IKSIGN(sd(L_prekey, pk_pay(S_OWN, nidU, k, i, a, ppkS))));
+       foreach iD <= ND do
+       Odecrypt(h: header, e: kemct, ct: bitstring) :=
+m4_ifdef({{NO_EXCLUDE}}, {{}}, {{         find u <= NT suchthat defined(th[u], te[u], tct[u]) && h = th[u] && e = te[u] && ct = tct[u] then
+           yield
+         else
+}})m4_dnl
+         let hdr(=S_OWN, rcv: nodeid, k2: kind, i2: pkid, bl: blen) = h in
+         if rcv = nidU && k2 = k && i2 = i then
+         let kinjbot(ss) = kdecap(e, kskgen(pks)) in
+         let kn(key, nonce) = ks(ss, info(S_OWN, rcv, k, i)) in
+         let ainjbot(pt) = adec(ct, h, key, nonce) in
+         return(pt))
+  |
+  (* Revealed prekey *)
+  (foreach iPr <= NPr do
+     OnewPrekeyRevealed(kr: kind, ir: pkid, ar: tstamp) :=
+       pkr <-R kemseed;
+       ppkR: kempk <- kpkgen(pkr);
+       return(ppkR, IKSIGN(sd(L_prekey, pk_pay(S_OWN, nidU, kr, ir, ar, ppkR))), kskgen(pkr)))
+  |
+  (* Send to any Bundle chosen by the adversary *)
+  (foreach iS <= NS do
+     Osend(rnid: nodeid, rik: pkey, k: kind, i: pkid, a: tstamp, ppk: kempk,
+           psig: signature, t: ctype, q: seqn, c: bitstring) :=
+       if NID(rik) = rnid then
+       if idcheck(sd(L_prekey, pk_pay(S_OWN, rnid, k, i, a, ppk)), rik, psig) then
+       let kpair(ss, e) = kencap(ppk) in
+       h <- hdr(S_OWN, rnid, k, i, blen_of(Zc(c)));
+       s <- IKSIGN(sd(L_message, msg_pay(h, e, t, nidU, pkU, q, c)));
+       let kn(key, nonce) = ks(ss, info(S_OWN, rnid, k, i)) in
+       return(h, e, aenc(inner(t, nidU, pkU, q, c, s), h, key, nonce)))
+  |
+  (* The same identity key signs Retrieves, Revocations, Rotations and
+     Successors on data chosen by the adversary *)
+  (foreach iQ <= NQ do
+     Oretrieve(ch: challenge, ra: raddr) :=
+       return(IKSIGN(sd(L_retrieve, ret_pay(S_OWN, nidU, ch, ra)))))
+  |
+  (Orevoke() :=
+     return(IKSIGN(sd(L_revocation, rev_pay(S_OWN, nidU)))))
+  |
+  (foreach iX <= NX do
+     Orotate(ns: suite_t, nn: nodeid, succ: bitstring) :=
+       return(IKSIGN(sd(L_rotation, rot_pay(S_OWN, nidU, ns, nn, SH(succ))))))
+  |
+  (foreach iX2 <= NX do
+     Osuccessor(os: suite_t, on: nodeid) :=
+       return(IKSIGN(sd(L_successor, suc_pay(S_OWN, nidU, os, on)))))
+  |
+  (* Adaptive corruption of the identity key *)
+  (Ocorrupt() :=
+     corrupted: bool <- true;
+     return(IKCORRUPT)).
+
+(* ---------- left-or-right test ---------- *)
+let test(bt: bool) =
+  foreach iT <= NT do
+  Otest(s0: pkey, s1: pkey, q0: seqn, q1: seqn, c0: bitstring, c1: bitstring, t: ctype,
+        rnid: nodeid, rik: pkey, k: kind, i: pkid, a: tstamp, ppk: kempk, psig: signature) :=
+m4_ifdef({{NO_SAMELEN}}, {{}}, {{    if Zc(c0) = Zc(c1) then
+}})m4_dnl
+    find u0 <= NU suchthat defined(pkN[u0], nidN[u0], IKAT(u0)) && s0 = pkN[u0] then
+    find u1 <= NU suchthat defined(pkN[u1], nidN[u1], IKAT(u1)) && s1 = pkN[u1] then
+    find ur <= NU suchthat defined(nidN[ur]) && rnid = nidN[ur] then
+    (* freshness: the recipient's identity key is not corrupted now *)
+m4_ifdef({{NO_IK_FRESH}}, {{}}, {{    if defined(corrupted[ur]) then yield else
+}})m4_dnl
+    (* the sender verifies the Bundle *)
+    if NID(rik) = rnid then
+    if idcheck(sd(L_prekey, pk_pay(S_OWN, rnid, k, i, a, ppk)), rik, psig) then
+    (* freshness: the prekey is not a revealed prekey *)
+m4_ifdef({{NO_PK_FRESH}}, {{}}, {{    find ur2 <= NU, jr <= NPr suchthat defined(ppkR[jr, ur2]) && ppk = ppkR[jr, ur2] then
+      yield
+    else
+}})m4_dnl
+    let kpair(ss, e) = kencap(ppk) in
+    h <- hdr(S_OWN, rnid, k, i, blen_of(Zc(c0)));
+    pt0 <- inner(t, nidN[u0], pkN[u0], q0, c0,
+                 IKSIGNAT(sd(L_message, msg_pay(h, e, t, nidN[u0], pkN[u0], q0, c0)), u0));
+    pt1 <- inner(t, nidN[u1], pkN[u1], q1, c1,
+                 IKSIGNAT(sd(L_message, msg_pay(h, e, t, nidN[u1], pkN[u1], q1, c1)), u1));
+    let kn(key, nonce) = ks(ss, info(S_OWN, rnid, k, i)) in
+    th: header <- h;
+    te: kemct <- e;
+    tct: bitstring <- aenc(if bt then pt1 else pt0, h, key, nonce);
+    return(th, te, tct).
+
+process
+  Ostart() :=
+    b <-R bool;
+    return();
+    ((foreach iU <= NU do
+        Ogen() :=
+          IKGEN
+          nidN: nodeid <- NID(pkN);
+          return(pkN IKLEAK);
+          run node(IKVARS, pkN, nidN))
+     |
+     run test(b))

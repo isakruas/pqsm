@@ -1,0 +1,384 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+(* GENERATED from src/pqsm_auth.m4.ocv and src/sig_s2_ed25519.m4 by run.sh: do not edit.
+
+   PQSM, suite 0x02 (ML-DSA-65 + Ed25519), assuming only Ed25519: properties that rest on the identity signature.
+
+   One signing oracle per identity key, shared by every context in which
+   the spec signs with it: Prekey Records, Inner Messages
+   (message_signed_data), Retrieves, Revocations, Rotations, and
+   Successors (the successor signs successor_signed_data).
+
+   Queries:
+   (b)  sender authentication and integrity of an accepted Inner Message;
+   (h)  in particular for the Relay List (0x05) and Retirement Notice (0x04)
+        contents;
+   (b') a Prekey Record verified by a sender was published by its owner;
+   (e)  Retrieve authentication: an honest relay accepts a Retrieve only
+        if the key holder signed it for this challenge and this relay;
+   (g)  Retirement authenticity: an accepted Revocation / Rotation for N
+        was signed by N's key holder (with the same successor), and a
+        verified successor was signed by the successor's key holder,
+        naming the same retired Node Identifier.
+   (f)  Domain separation is what makes each of these queries provable
+        while the adversary obtains signatures in all the other contexts
+        from the same key: a signature made in one context is never
+        accepted in another.
+
+   Model: NU honest nodes, each with an identity key of the suite, which
+   the adversary can corrupt at any time (adaptive corruption). The
+   adversary controls the network and every relay except the honest
+   relays of query (e), and chooses all inputs of the honest nodes (whom
+   they send to, the contents, sequence numbers, what to sign). The
+   prekey private keys are given to the adversary: authentication does
+   not depend on them. Each "...H" event is executed only if the claimed
+   signer is an honest node whose identity key is not corrupted at that
+   moment (model-only test). *)
+
+proof {
+  crypto uf_cma_corrupt(signE) ikE;
+  success
+}
+
+param NU, NB, NS, NR, NP, NQ, NL, NC, NV, NX.
+
+(* ================= common declarations ================= *)
+
+type nodeid [fixed].        (* 32 bytes *)
+type suite_t [fixed].       (* uint8 Suite *)
+type kind [fixed].          (* uint8 prekey kind *)
+type pkid [fixed].          (* uint32 prekey_id *)
+type tstamp [fixed].        (* uint64 not_after *)
+type seqn [fixed].          (* uint64 sequence *)
+type ctype [fixed].         (* uint8 content_type *)
+type blen [fixed].          (* uint32 body_length *)
+type header [bounded].      (* EnvelopeHeader, 45 bytes *)
+type info_t [bounded].
+type challenge [large,fixed].   (* 32 random bytes *)
+type raddr [bounded].       (* RelayAddress *)
+type digest [fixed].        (* SHA-256 output *)
+type label [fixed].
+
+const S_OWN: suite_t.       (* the suite of the identity keys of this model *)
+const ZERO_ID: nodeid.
+const CT_RELAYLIST: ctype.  (* 0x05 *)
+const CT_RETNOTICE: ctype.  (* 0x04 *)
+
+(* ---------- identity signatures ---------- *)
+(* Identity signature, suite 0x02: the composite ML-DSA-65 + Ed25519
+   of Section "Signatures": the public key is the pair of the component public
+   keys, the signature the pair of the component signatures, and Verify
+   succeeds iff both component signatures verify.
+   Assumption of this file: Ed25519 (deterministic) is EUF-CMA. ML-DSA-65
+   is given NO security assumption: its private key is given to the
+   adversary when the identity key is generated. *)
+type kseedM [large,fixed].
+type pkM [bounded].
+type skM [bounded].
+type sigM [bounded].
+proba PcollM.
+expand proba_signature(kseedM, pkM, skM, bitstring, sigM,
+                       skgenM, pkgenM, signM, checkM, PcollM).
+type kseedE [large,fixed].
+type pkE [bounded].
+type skE [bounded].
+type sigE [bounded].
+proba PsignE.
+proba PcollE.
+expand UF_CMA_det_signature(kseedE, pkE, skE, bitstring, sigE,
+                            skgenE, pkgenE, signE, checkE, PsignE, PcollE).
+type pkey [bounded].
+type signature [bounded].
+fun cpk(pkM, pkE): pkey [data].
+fun csig(sigM, sigE): signature [data].
+letfun idcheck(m: bitstring, pk: pkey, sg: signature) =
+  let cpk(p1: pkM, p2: pkE) = pk in
+  (let csig(s1: sigM, s2: sigE) = sg in (checkM(m, p1, s1) && checkE(m, p2, s2)) else false)
+  else false.
+
+(* ---------- SHA-256, collision resistant ----------
+   NodeID = SHA256("PQSM-v1-node-id" || 0x00 || uint8(Suite) || IK): the
+   prefix and the suite are fixed for the identity keys of this model.
+   SH(successor) is SHA256 of the complete successor field of a Rotation. *)
+proba Phash.
+expand FixedCollisionResistant_hash_1(pkey, nodeid, NID, Phash).
+proba Phash2.
+expand FixedCollisionResistant_hash_1(bitstring, digest, SH, Phash2).
+
+
+(* ---------- HPKE base mode, no assumption needed in this file ---------- *)
+type kemseed [large,fixed].
+type kempk [bounded].
+type kemsk [bounded].
+type kemss [large,fixed].
+type kemct [bounded].
+type kemout [bounded].
+proba Pkemcoll.
+proba Pctcoll.
+expand KEM(kemseed, kempk, kemsk, kemss, kemct, kemout,
+           kpkgen, kskgen, kencap, kpair, kdecap, kinjbot, Pkemcoll, Pctcoll).
+type keynonce [large,fixed].
+type aeadkey [large,fixed].
+type aeadnonce [large,fixed].
+expand random_split_2(keynonce, aeadkey, aeadnonce, kn).
+fun ks(kemss, info_t): keynonce.
+expand AEAD_nonce_no_assumption(aeadkey, bitstring, bitstring, header, aeadnonce,
+                                aenc, adec, ainjbot).
+
+(* ---------- encodings ----------
+   Every signed byte string is "PQSM-v1-" || label || 0x00 || rest, where
+   the label is one of prekey, message, retrieve, revocation, rotation,
+   successor. No label contains 0x00 and the labels are distinct, so the
+   prefix "PQSM-v1-" || label || 0x00 determines the label: sd below is
+   injective, and the six contexts are disjoint because the six label
+   constants are distinct (CryptoVerif treats distinct constants as
+   distinct). Within one context, every field before the last has a size
+   fixed by the suite or given by an earlier length field, so each payload
+   encoding is injective ([data]). *)
+const L_prekey, L_message, L_retrieve, L_revocation, L_rotation, L_successor: label.
+fun sd(label, bitstring): bitstring [data].
+
+(* uint8(Suite) || NodeID || uint8(kind) || uint32(prekey_id) || uint64(not_after) || prekey_pk *)
+fun pk_pay(suite_t, nodeid, kind, pkid, tstamp, kempk): bitstring [data].
+(* EnvelopeHeader || enc || uint8(content_type) || sender || sender_ik || uint64(sequence)
+   || uint32(content_length) || content *)
+fun msg_pay(header, kemct, ctype, nodeid, pkey, seqn, bitstring): bitstring [data].
+(* uint8(Suite) || NodeID || challenge || relay *)
+fun ret_pay(suite_t, nodeid, challenge, raddr): bitstring [data].
+(* uint8(Suite) || NodeID *)
+fun rev_pay(suite_t, nodeid): bitstring [data].
+(* uint8(Suite) || NodeID || uint8(new_suite) || new_node_id || SHA256(successor) *)
+fun rot_pay(suite_t, nodeid, suite_t, nodeid, digest): bitstring [data].
+(* uint8(new_suite) || new_node_id || uint8(Suite) || NodeID *)
+fun suc_pay(suite_t, nodeid, suite_t, nodeid): bitstring [data].
+(* Successor = new_ik || new_signature *)
+fun succ_enc(pkey, signature): bitstring [data].
+
+(* EnvelopeHeader = Outer Header (version 0x01, type 0x01, suite, flags 0x00,
+   body_length) || receiver || prekey_kind || prekey_id *)
+fun hdr(suite_t, nodeid, kind, pkid, blen): header [data].
+(* info = "PQSM-v1-sealed" || 0x00 || uint8(Suite) || receiver || uint8(prekey_kind)
+   || uint32(prekey_id) *)
+fun info(suite_t, nodeid, kind, pkid): info_t [data].
+(* InnerMessage *)
+fun inner(ctype, nodeid, pkey, seqn, bitstring, signature): bitstring [data].
+
+(* Lengths: Zc(c) is the string of zeroes of the length of c. The Inner
+   Message is 45 + Nik + len(content) + Nsig bytes and body_length is
+   37 + Nenc + len(InnerMessage) + Nt: both depend only on len(content). *)
+fun Zc(bitstring): bitstring.
+fun blen_of(bitstring): blen.   (* applied to Zc(content) *)
+
+
+(* ---------- events ---------- *)
+event Sent(nodeid, nodeid, header, kemct, ctype, seqn, bitstring).
+event AcceptH(nodeid, nodeid, header, kemct, ctype, seqn, bitstring).
+event Published(nodeid, kind, pkid, tstamp, kempk).
+event PrekeyOkH(nodeid, kind, pkid, tstamp, kempk).
+event Retrieve(nodeid, challenge, raddr).
+event RelayAcceptH(raddr, nodeid, challenge).
+event SignedRevocation(nodeid).
+event AcceptRevocationH(nodeid).
+event SignedRotation(nodeid, suite_t, nodeid, bitstring).
+event AcceptRotationH(nodeid, suite_t, nodeid, bitstring).
+event SignedSuccessor(nodeid, suite_t, nodeid).
+event SuccessorOkH(nodeid, suite_t, nodeid).
+
+(* (b) If an honest node r accepts a Sealed Message as coming from the
+   Node Identifier s of an honest node whose identity key is not
+   corrupted at that time, with Envelope Header h (which contains r, the
+   suite, body_length and the prekey), encapsulation e, content type t,
+   sequence q and content c, then s sent exactly that message to r. *)
+query r: nodeid, s: nodeid, h: header, e: kemct, t: ctype, q: seqn, c: bitstring;
+  event(AcceptH(r, s, h, e, t, q, c)) ==> event(Sent(r, s, h, e, t, q, c)).
+
+(* (h) instances of (b) for the Relay List and Retirement Notice contents *)
+query r: nodeid, s: nodeid, h: header, e: kemct, q: seqn, c: bitstring;
+  event(AcceptH(r, s, h, e, CT_RELAYLIST, q, c)) ==> event(Sent(r, s, h, e, CT_RELAYLIST, q, c)).
+query r: nodeid, s: nodeid, h: header, e: kemct, q: seqn, c: bitstring;
+  event(AcceptH(r, s, h, e, CT_RETNOTICE, q, c)) ==> event(Sent(r, s, h, e, CT_RETNOTICE, q, c)).
+
+(* (b') *)
+query n: nodeid, k: kind, i: pkid, a: tstamp, p: kempk;
+  event(PrekeyOkH(n, k, i, a, p)) ==> event(Published(n, k, i, a, p)).
+
+(* (e) injective: distinct accepted Retrieves come from distinct
+   signatures of the node *)
+query a: raddr, n: nodeid, ch: challenge;
+  inj-event(RelayAcceptH(a, n, ch)) ==> inj-event(Retrieve(n, ch, a)).
+
+(* (g) *)
+query n: nodeid;
+  event(AcceptRevocationH(n)) ==> event(SignedRevocation(n)).
+query n: nodeid, ns: suite_t, nn: nodeid, succ: bitstring;
+  event(AcceptRotationH(n, ns, nn, succ)) ==> event(SignedRotation(n, ns, nn, succ)).
+query nn: nodeid, os: suite_t, on: nodeid;
+  event(SuccessorOkH(nn, os, on)) ==> event(SignedSuccessor(nn, os, on)).
+
+
+
+(* ---------- honest node ---------- *)
+let node(ikM_: kseedM, ikE_: kseedE, pkU: pkey, nidU: nodeid) =
+  (* Publish: a Prekey Record, and the prekey private key. *)
+  (foreach iP <= NP do
+     Opublish(k: kind, i: pkid, a: tstamp) :=
+       ps <-R kemseed;
+       ppk <- kpkgen(ps);
+       event Published(nidU, k, i, a, ppk);
+       return(ppk, csig(signM(sd(L_prekey, pk_pay(S_OWN, nidU, k, i, a, ppk)), skgenM(ikM_)), signE(sd(L_prekey, pk_pay(S_OWN, nidU, k, i, a, ppk)), skgenE(ikE_))), kskgen(ps)))
+  |
+  (* Process a Bundle's Prekey Record (processing-bundle) *)
+  (foreach iB <= NB do
+     Obundle(rnid: nodeid, rik: pkey, k: kind, i: pkid, a: tstamp, ppk: kempk,
+             psig: signature) :=
+       if NID(rik) = rnid then
+       if idcheck(sd(L_prekey, pk_pay(S_OWN, rnid, k, i, a, ppk)), rik, psig) then
+       find u <= NU suchthat defined(nidN[u]) && rnid = nidN[u] then
+         if defined(corrupted[u]) then return() else
+         event PrekeyOkH(rnid, k, i, a, ppk);
+         return())
+  |
+  (* Send a Sealed Message (sending, encryption) to a Bundle
+     chosen by the adversary. *)
+  (foreach iS <= NS do
+     Osend(rnid: nodeid, rik: pkey, k: kind, i: pkid, a: tstamp, ppk: kempk,
+           psig: signature, t: ctype, q: seqn, c: bitstring) :=
+       if NID(rik) = rnid then
+       if idcheck(sd(L_prekey, pk_pay(S_OWN, rnid, k, i, a, ppk)), rik, psig) then
+       let kpair(ss, e) = kencap(ppk) in
+       h <- hdr(S_OWN, rnid, k, i, blen_of(Zc(c)));
+       s <- csig(signM(sd(L_message, msg_pay(h, e, t, nidU, pkU, q, c)), skgenM(ikM_)), signE(sd(L_message, msg_pay(h, e, t, nidU, pkU, q, c)), skgenE(ikE_)));
+       let kn(key, nonce) = ks(ss, info(S_OWN, rnid, k, i)) in
+       ct <- aenc(inner(t, nidU, pkU, q, c, s), h, key, nonce);
+       event Sent(rnid, nidU, h, e, t, q, c);
+       return(h, e, ct))
+  |
+  (* Receive (receiving, steps 4 to 12). The adversary holds the
+     prekey private keys, so it can make OpenBase return any plaintext pt
+     for any encapsulation e: it gives the plaintext directly. *)
+  (foreach iR <= NR do
+     Orecv(h: header, e: kemct, pt: bitstring) :=
+       let hdr(=S_OWN, rcv: nodeid, k: kind, i: pkid, bl: blen) = h in
+       if rcv = nidU then
+       let inner(t: ctype, snd: nodeid, sik: pkey, q: seqn, c: bitstring, sg: signature) = pt in
+       if snd = NID(sik) then
+       if snd <> ZERO_ID then
+       if snd <> rcv then
+       if idcheck(sd(L_message, msg_pay(h, e, t, snd, sik, q, c)), sik, sg) then
+       find u <= NU suchthat defined(nidN[u]) && snd = nidN[u] then
+         if defined(corrupted[u]) then return() else
+         event AcceptH(rcv, snd, h, e, t, q, c);
+         return()
+       else
+         return())
+  |
+  (* Sign a Retrieve for any challenge and relay address *)
+  (foreach iQ <= NQ do
+     Oretrieve(ch: challenge, ra: raddr) :=
+       event Retrieve(nidU, ch, ra);
+       return(pkU, ra, csig(signM(sd(L_retrieve, ret_pay(S_OWN, nidU, ch, ra)), skgenM(ikM_)), signE(sd(L_retrieve, ret_pay(S_OWN, nidU, ch, ra)), skgenE(ikE_)))))
+  |
+  (* Sign a Revocation *)
+  (Orevoke() :=
+     event SignedRevocation(nidU);
+     return(csig(signM(sd(L_revocation, rev_pay(S_OWN, nidU)), skgenM(ikM_)), signE(sd(L_revocation, rev_pay(S_OWN, nidU)), skgenE(ikE_)))))
+  |
+  (* Sign Rotations naming any successor (the spec allows one; more is a
+     stronger adversary) *)
+  (foreach iX <= NX do
+     Orotate(ns: suite_t, nn: nodeid, succ: bitstring) :=
+       event SignedRotation(nidU, ns, nn, succ);
+       return(csig(signM(sd(L_rotation, rot_pay(S_OWN, nidU, ns, nn, SH(succ))), skgenM(ikM_)), signE(sd(L_rotation, rot_pay(S_OWN, nidU, ns, nn, SH(succ))), skgenE(ikE_)))))
+  |
+  (* Sign, as a successor, successor_signed_data naming any retired key *)
+  (foreach iX2 <= NX do
+     Osuccessor(os: suite_t, on: nodeid) :=
+       event SignedSuccessor(nidU, os, on);
+       return(csig(signM(sd(L_successor, suc_pay(S_OWN, nidU, os, on)), skgenM(ikM_)), signE(sd(L_successor, suc_pay(S_OWN, nidU, os, on)), skgenE(ikE_)))))
+  |
+  (* Adaptive corruption of the identity key *)
+  (Ocorrupt() :=
+     corrupted: bool <- true;
+     return(ikM_, ikE_)).
+
+(* ---------- verification of Retirement messages (revocation,
+   rotation), as done by any node or relay ---------- *)
+let verifier =
+  (foreach iV <= NV do
+     OverifyRevocation(ik: pkey, sg: signature) :=
+       n <- NID(ik);
+       if idcheck(sd(L_revocation, rev_pay(S_OWN, n)), ik, sg) then
+       find u <= NU suchthat defined(nidN[u]) && n = nidN[u] then
+         if defined(corrupted[u]) then return() else
+         event AcceptRevocationH(n);
+         return())
+  |
+  (foreach iV2 <= NV do
+     OverifyRotation(ik: pkey, ns: suite_t, nn: nodeid, succ: bitstring, sg: signature) :=
+       n <- NID(ik);
+       if idcheck(sd(L_rotation, rot_pay(S_OWN, n, ns, nn, SH(succ))), ik, sg) then
+       find u <= NU suchthat defined(nidN[u]) && n = nidN[u] then
+         if defined(corrupted[u]) then return() else
+         event AcceptRotationH(n, ns, nn, succ);
+         return())
+  |
+  (* Verification of the successor of a Rotation by a receiver that
+     supports new_suite (here: new_suite = the suite of this model) *)
+  (foreach iV3 <= NV do
+     OverifySuccessor(n: nodeid, ns: suite_t, nn: nodeid, succ: bitstring) :=
+       if ns = S_OWN then
+       let succ_enc(nik: pkey, nsg: signature) = succ in
+       if nn = NID(nik) then
+       if idcheck(sd(L_successor, suc_pay(ns, nn, S_OWN, n)), nik, nsg) then
+       find u <= NU suchthat defined(nidN[u]) && nn = nidN[u] then
+         if defined(corrupted[u]) then return() else
+         event SuccessorOkH(nn, S_OWN, n);
+         return()).
+
+(* ---------- honest relay: retrieval (retrieval) ---------- *)
+let relay(addr: raddr) =
+  foreach iC <= NC do
+    OretrieveRequest(rnid: nodeid) :=
+      ch <-R challenge;
+      return(ch);
+      Oretrieve2(ik: pkey, ra: raddr, sg: signature) :=
+        if NID(ik) = rnid then
+        if ra = addr then
+        if idcheck(sd(L_retrieve, ret_pay(S_OWN, rnid, ch, ra)), ik, sg) then
+        find u <= NU suchthat defined(nidN[u]) && rnid = nidN[u] then
+          if defined(corrupted[u]) then return() else
+          event RelayAcceptH(addr, rnid, ch);
+          return()
+        else
+          return().
+
+process
+  (foreach iU <= NU do
+     Ogen() :=
+       ikM <-R kseedM;
+          ikE <-R kseedE;
+          pkN: pkey <- cpk(pkgenM(ikM), pkgenE(ikE));
+       nidN: nodeid <- NID(pkN);
+       return(pkN , ikM);
+       run node(ikM, ikE, pkN, nidN))
+  |
+  run verifier
+  |
+  (foreach iL <= NL do
+     OnewRelay(addr: raddr) :=
+       return();
+       run relay(addr))

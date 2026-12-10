@@ -1579,8 +1579,10 @@ recipient ({{node-relays}}).
 The properties below assume that the HPKE construction of each suite is
 IND-CCA2 secure, which {{I-D.ietf-hpke-pq}} argues holds as long as
 either the post-quantum or the traditional component of the KEM is
-secure; that the signature scheme is strongly unforgeable (for suite
-0x02, as long as either component is); and that SHA-256 is collision
+secure; that the signature scheme is existentially unforgeable under
+chosen-message attack (for suite 0x02, as long as either component is;
+strong unforgeability is not needed, and the composite is not strongly
+unforgeable once one component is broken); and that SHA-256 is collision
 resistant.
 
 Confidentiality:
@@ -1854,3 +1856,12 @@ The repository of this document contains:
   acknowledgement, end-to-end delivery through a relay, and the
   transport rules. The cryptographic algorithms are abstract in this
   model, which therefore says nothing about their security.
+
+* A model of the cryptographic core in CryptoVerif, with computational
+  proofs, under the assumptions above, of: the confidentiality of the
+  content and of the sender's identity, including forward secrecy for
+  one-time prekeys; the authentication of Inner Messages, Prekey
+  Records, Rotations, successors, Revocations and Retrieves, with every
+  signature context made by the same key; and the separation of these
+  contexts. It does not model time, state or the relay rules, which the
+  Lean model covers.

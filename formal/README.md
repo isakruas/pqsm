@@ -77,7 +77,8 @@ No `sorry`, no new `axiom`, no `native_decide`. Every main theorem depends only 
   `T11_answer_wellformed` (size of SHA-256 only).**
 * `Unforgeable C signedBy`: a signature that verifies under `pk` was made on data
   in `signedBy s pk`, the data the holder of `pk` signed. This is a symbolic
-  model of strong unforgeability. **Used by `T6_authentication`, `T6_binding`,
+  model of existential unforgeability (EUF-CMA), which the CryptoVerif
+  model in `cryptoverif/` derives from the signature assumptions. **Used by `T6_authentication`, `T6_binding`,
   `T8_prekey_authenticity*`, `T8_bundle_answers_fetch`, `T9_retirement_authentic*`,
   `T9_table_justified*`, `T9_relay_retirement_authentic`,
   `T9_verified_successor_agreed`, `T9_verify_later_sound` and
