@@ -888,9 +888,9 @@ theorem T10_no_rotation_after_revocation (C : Crypto) (rl : RateLimit) :
 
 /-- T10 (spec "MUST NOT send a Rotation for that key other than the first
     Rotation that it sent for it"; "The node does not send the Rotation that
-    it accepted"). A node that has retired its key — by a message that it
+    it accepted"). A node that has retired its key (by a message that it
     sent, or because it accepted one that it did not send and so treats the
-    key as exposed — sends, in any later sequence of operations, directly or
+    key as exposed) sends, in any later sequence of operations, directly or
     in Retirement Notices, no Rotation for that key other than the first one
     that it sent (`o.successor`). In particular a node that has sent no
     Rotation of its own sends none, and a node never sends a Rotation for its
@@ -1590,7 +1590,7 @@ theorem T10_no_fetch_for_revoked (C : Crypto) (rl : RateLimit) (now : Nat) (s : 
   have h' : (housekeep now s).retired N = some .revoked := h
   simp only [nodeStep, nodeOp, h', ↓reduceIte]
 
-/-- T10 (the fix of the Fetch that stays outstanding; spec "A node MUST NOT send
+/-- T10 (no Fetch stays outstanding for a revoked identifier; spec "A node MUST NOT send
     a Fetch for a revoked Node Identifier", "considers every Fetch for `N` no
     longer outstanding"). In any sequence of operations of a node that starts
     with no Fetch outstanding for a revoked Node Identifier (for example with
@@ -1797,9 +1797,9 @@ theorem T10_own_retirement_accepted {s : State} (hI : OwnApplied C s) {via : Opt
   cases this
 
 /-- T10 (the node's own message comes back). A node rejects every Retirement
-    message that has the claim of a message it sent for its own key — the
+    message that has the claim of a message it sent for its own key (the
     copy itself, returned by a relay in answer to a Fetch or carried in a
-    Retirement Notice, or the same Rotation signed again — so it does not
+    Retirement Notice, or the same Rotation signed again), so it does not
     treat its key as exposed because of it. -/
 theorem T10_own_copy_rejected {s : State} (hI : OwnApplied C s) {via : Option Bytes}
     {M M' : Bytes} {c : RetClaim} (hs : (c, M') ∈ s.sent)
@@ -2207,7 +2207,7 @@ theorem T10_own_revocation_accepted {now : Nat} {s : State} {M : Bytes}
 /-- T10 (spec "it SHOULD send the copy that it kept again, as a message of
     type 0x06"). A node that has sent a Rotation of its own (claim `ns`, `nn`,
     `h`; the copy `R1` is at position `i` of the messages it sent), has sent
-    no Revocation and has accepted none, can send that copy again — whether
+    no Revocation and has accepted none, can send that copy again, whether
     or not it treats its key as exposed, and whether or not it still holds
     the key. -/
 theorem T10_first_rotation_resent (C : Crypto) (rl : RateLimit) (t : Nat) (s : State)
@@ -2437,8 +2437,8 @@ theorem nodeOp_ownRecord (C : Crypto) (rl : RateLimit) (now : Nat) (s : State) (
 
 /-- T10 (the record that the model keeps of the node's own retirement is
     determined by the Retirement messages that the node has sent). From a
-    state in which this holds — for example one in which the node has not
-    retired its key and has sent nothing — it holds after every sequence of
+    state in which this holds (for example one in which the node has not
+    retired its key and has sent nothing), it holds after every sequence of
     operations. -/
 theorem T10_own_record (C : Crypto) (rl : RateLimit) :
     ∀ (ops : List (Nat × NodeOp)) (s : State), OwnRecord s → OwnRecord (nodeRun C rl s ops).1
@@ -2593,8 +2593,8 @@ theorem housekeep_prekeys_sub (now : Nat) (s : State) : ∀ p ∈ (housekeep now
     the future" for one-time prekeys; the signed prekey `not_after` is bounded
     in the same way here, and its private key deleted no later than 30 days
     after it). In every run of a node, every prekey that the node holds at the
-    end and did not hold at the start was generated at a time `g` of the run —
-    the run outputs its kind and id at `g` — with a `not_after` at most 29 days
+    end and did not hold at the start was generated at a time `g` of the run
+    (the run outputs its kind and id at `g`), with a `not_after` at most 29 days
     after `g`. -/
 theorem T10_prekey_generated_bounded (C : Crypto) (rl : RateLimit) :
     ∀ (ops : List (Nat × NodeOp)) (s : State), ∀ p ∈ (nodeRun C rl s ops).1.prekeys,

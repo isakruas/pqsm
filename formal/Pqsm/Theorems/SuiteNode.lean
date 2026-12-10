@@ -1,9 +1,9 @@
 /-
-  What the node remembers about its own retirement (former defects X and Z),
-  and the Node State split by suite (`Pqsm/SuiteNode.lean`): one retirement
-  table, one set of outstanding Fetches and held Bundles, and one record of
-  the one-time prekeys used, for all the identity keys of a suite (former
-  findings A1, A2, B1, B2; see the README).
+  What the node remembers about its own retirement ("Node State",
+  "Retiring One's Own Identity Key"), and the Node State split by suite
+  (`Pqsm/SuiteNode.lean`): one retirement table, one set of outstanding
+  Fetches and held Bundles, and one record of the one-time prekeys used, for
+  all the identity keys of a suite.
 -/
 import Pqsm.Theorems.Limits
 import Pqsm.SuiteNode
@@ -12,15 +12,15 @@ namespace Pqsm
 
 variable {C : Crypto} {rl : RateLimit}
 
-/-! ## T10.12 (former X): the rule on the node's Rotation is decided by its Node State -/
+/-! ## T10.12: the rule on the node's Rotation is decided by its Node State -/
 
 -- `T10_resend_decided_by_node_state` (in `Theorems/Owner.lean`) is the
 -- general statement: in every reachable state, what `resend` sends is a
--- function of the messages sent and accepted. Below is the scenario of the
--- former defect X.
+-- function of the messages sent and accepted. Below is one scenario: a
+-- conflicting Rotation and a Revocation lead to different rules.
 
-/-- The two runs that a node could not tell apart before "Node State" listed
-    the accepted messages. A node has sent its Rotation `R1`. If it then
+/-- Two runs that the node tells apart because "Node State" lists the
+    accepted messages. A node has sent its Rotation `R1`. If it then
     accepts a conflicting Rotation `M2`, it may send `R1` again (and the SHOULD
     of "Processing a Retirement Message" applies); if it accepts a Revocation
     `M3` instead, it records `M3` among the accepted messages and may not. -/
@@ -79,7 +79,7 @@ theorem checkRetirement_recorded {b : State} {via : Option Bytes} {M N : Bytes} 
     rw [hn] at hn'
     cases hn'
 
-/-! ## T10.14 (former Z): which Rotations a node signs, and which it sends -/
+/-! ## T10.14: which Rotations a node signs, and which it sends -/
 
 /-- "A node MUST NOT sign a Rotation for an identity key when it has reason to
     believe that the private key has been exposed", and an exposed node
@@ -280,8 +280,8 @@ theorem SuiteNode.recvRun_eq_run (C : Crypto) (rl : RateLimit) :
     processed"). For a node with any number of identity keys of one suite,
     after any sequence of received byte strings, the status of `N` in the
     shared table is the join, from the status at the start, of the claims of
-    the valid Retirement messages for `N` that the node accepted — received
-    directly or carried in a Retirement Notice, and whichever of its identity
+    the valid Retirement messages for `N` that the node accepted, received
+    directly or carried in a Retirement Notice, whichever of its identity
     keys the notice was addressed to. -/
 theorem T9_suite_status_is_join (C : Crypto) (rl : RateLimit) (N : Bytes) :
     ∀ (Ms : List (Nat × Bytes)) (n : SuiteNode),
@@ -445,7 +445,7 @@ theorem SuiteNode.step_retired (C : Crypto) (rl : RateLimit) (now : Nat) (n : Su
     simp only [SuiteNode.step]
     split <;> exact hN
 
-/-! ## T9 (former A1 and B1): a retired Node Identifier, for every key of the suite -/
+/-! ## T9: a retired Node Identifier, for every key of the suite -/
 
 /-- T9 (spec "Node State": "a status that the node records applies to all of
     them"; step 10). With any number of identity keys of one suite: if `N`
@@ -485,7 +485,7 @@ theorem T10_suite_no_send_to_retired {C : Crypto} {rl : RateLimit} {now : Nat} {
     rw [ho] at this
     exact this.2.2.2.2.2.2.1
 
-/-- T9/T10 (former findings A1 and B1). In a node with any number of
+/-- T9/T10 ("Node State", step 10). In a node with any number of
     identity keys of one suite, once `N` is retired in the node's table, in
     every later step and whatever the node does with any of its keys: a
     Sealed Message from `N` is accepted only if it is a Retirement Notice
@@ -533,7 +533,7 @@ theorem T9_suite_once_retired (C : Crypto) (rl : RateLimit) (N : Bytes) :
       rw [(SuiteNode.step_supports C rl now n op).2] at ih
       exact ih
 
-/-! ## T9 (former A2): the exception of step 10 -/
+/-! ## T9: the exception of step 10 -/
 
 /-- A valid Retirement message for `N` is a Retirement message for `N`. -/
 theorem parseRetirement_subject {C : Crypto} {sup : Suite → Bool} {X : Suite} {R N : Bytes}
@@ -572,11 +572,11 @@ structure AcceptsBase (C : Crypto) (rl : RateLimit) (now : Nat) (s : State) (M :
   rate : ((s.peers a.inner.sender).isSome || !rl s now) = true
 
 /-- T9 (step 10: "If `sender` is retired, reject, unless `content_type` is
-    Retirement Notice and `content` is a Retirement message for `sender`";
-    former finding A2). A Retirement Notice from `N` that carries a Retirement
+    Retirement Notice and `content` is a Retirement message for `sender`").
+    A Retirement Notice from `N` that carries a Retirement
     message for `N` is accepted exactly when the other steps pass (including
     the sequence test of step 10 and the rate limit) and rules 1–3 accept the
-    carried message — whether `N` is retired or not. -/
+    carried message, whether `N` is retired or not. -/
 theorem T9_retired_sender_announces {C : Crypto} {rl : RateLimit} {now : Nat} {s : State}
     {M N : Bytes} {a : Accepted} (h4 : a.inner.contentType = 4) (hs : a.inner.sender = N)
     (hsub : retirementSubject C s.supports a.inner.content = some N) :
@@ -662,14 +662,14 @@ theorem T9_retired_sender_only_revokes {C : Crypto} {rl : RateLimit} {now : Nat}
   rw [hs', nextStatus_of_retired hn]
   simp [applyRetirement]
 
-/-- T9 (former A2, the scenario). A peer `rcv` has `A` rotated by a Rotation
+/-- T9 (step 10, the scenario). A peer `rcv` has `A` rotated by a Rotation
     that another party signed with a copy of `A`'s key (to a successor `E`).
     The owner of `A` sends its own Rotation `R1`, which conflicts with it, in
     a Retirement Notice signed with `A` itself. The peer accepts the notice
     (step 10 lets it through, rules 1–3 accept `R1`) and ends with `A`
     revoked. `H` gives the conditions of `T4_completeness` on the Sealed
     Message; its step-10 condition holds through the exception (the toy
-    instance meets all of them: the `#eval` "A2" in `Axioms.lean`).
+    instance meets all of them: `Toy.T5_a2_nonvacuous`).
     Hypothesis: `Crypto.Correct`. -/
 theorem T9_owner_rotation_reaches_holder {C : Crypto} (hC : C.Correct) {snd rcv : State}
     {p : Prekey} {R1 : Bytes} (rand : Bytes) (rl : RateLimit) (now : Nat)
@@ -687,7 +687,7 @@ theorem T9_owner_rotation_reaches_holder {C : Crypto} (hC : C.Correct) {snd rcv 
     T9_notice_complete hC rand rl now H hrate (T9_equivocation_check hst hR1 hne)
   exact ⟨rcv', h1, h2⟩
 
-/-! ## T10 (former B2): the node's own Retirement messages, for all its keys -/
+/-! ## T10: the node's own Retirement messages, for all its keys -/
 
 theorem keyPart_view (C : Crypto) (n : SuiteNode) (k : KeyState) : (n.view C k).keyPart = k := rfl
 
@@ -748,7 +748,7 @@ theorem SuiteNode.recv_conflicting {C : Crypto} {rl : RateLimit} {now : Nat} {n 
 
 /-- T10 (spec "Processing a Retirement Message": a node that accepts a
     Retirement message for one of its own Node Identifiers "MUST treat the
-    private key of that identity key as exposed"; former finding B2). The
+    private key of that identity key as exposed"). The
     node's key `x` was rotated by the node's own Rotation, recorded in the
     shared table. A Rotation for `x` that conflicts with it, which the node
     did not send, is accepted with the state of the suite: `x` is revoked in
@@ -775,7 +775,7 @@ theorem T10_foreign_rotation_exposes_only_retired_key {C : Crypto} {rl : RateLim
   intro y hy
   simp [hy]
 
-/-- T10 (former B2, after deletion: "even if it has already deleted the key or
+/-- T10 (after deletion: "even if it has already deleted the key or
     the rest of its state"). The node deleted the per-key state of its
     retired key `x` (the `i`-th), keeping only the Retirement messages
     (`KeyState.remnant`). A Rotation for `x` that conflicts with the recorded
@@ -996,7 +996,7 @@ theorem SuiteApplied.step {C : Crypto} {rl : RateLimit} {now : Nat} {n : SuiteNo
     message that it sends"). In every run of a node with any number of
     identity keys of one suite, from a state in which this holds (for
     example: no Retirement message sent), every Retirement message that the
-    node has sent for any of its keys is applied to the shared table — also
+    node has sent for any of its keys is applied to the shared table, also
     after the per-key state of a key was deleted (its sent messages are kept). -/
 theorem T10_suite_own_messages_applied (C : Crypto) (rl : RateLimit) :
     ∀ (ops : List (Nat × SuiteOp)) (n : SuiteNode), SuiteApplied C n →
@@ -1006,12 +1006,12 @@ theorem T10_suite_own_messages_applied (C : Crypto) (rl : RateLimit) :
     simp only [SuiteNode.run]
     exact T10_suite_own_messages_applied C rl rest _ h.step
 
-/-- T10 (former B2; spec "a Retirement message for one of its own Node
+/-- T10 (spec "a Retirement message for one of its own Node
     Identifiers that it accepts under the rules above was not sent by the
     node"). In a node whose sent messages are applied (`SuiteApplied`, kept by
     every step), a Retirement message for the Node Identifier of one of its
-    keys `k` that the node accepts — directly or in a Retirement Notice,
-    whichever of its keys the notice is addressed to — has a claim that none
+    keys `k` that the node accepts (directly or in a Retirement Notice,
+    whichever of its keys the notice is addressed to) has a claim that none
     of the messages it sent for `k` has. So its own message, and any copy of
     it or message that agrees with it, is never accepted as news, and the node
     never treats a key as exposed because of a message that it sent itself:
@@ -1037,7 +1037,7 @@ theorem T10_own_message_never_news {C : Crypto} {rl : RateLimit} {now : Nat} {n 
     rw [hn] at this
     cases this
 
-/-- T10 (former Y and B2, restated over the shared table). When the node
+/-- T10 (restated over the shared table). When the node
     sends, with its key `x`, a Revocation or a Rotation for `x`, the shared
     table has the claim of that message recorded for the Node Identifier of
     `x` afterwards: every copy of it, or message that agrees with it, is
@@ -1091,7 +1091,7 @@ theorem T10_own_retirement_noted_in_other_key {C : Crypto} {rl : RateLimit} {now
     simp only [view_supports, view_suite, e1.1, e1.2]
     exact hM
 
-/-! ## T3/T8 (former B1): Fetches, Bundles and one-time prekeys are per suite -/
+/-! ## T3/T8: Fetches, Bundles and one-time prekeys are per suite -/
 
 /-- The view of a key after the deletions that are due is the state of that
     key after them (`housekeep` of `Owner.lean`): an operation with key `i`
@@ -1310,7 +1310,7 @@ theorem SuiteNode.run_sendOk (C : Crypto) (rl : RateLimit) :
 
 /-- T3 (spec "Node State": the one-time prekeys that it has encrypted a
     message to are held per suite; "A sender MUST NOT encrypt two messages to
-    the same one-time prekey"; former finding B1). In any run of a node with
+    the same one-time prekey"). In any run of a node with
     any number of identity keys of one suite whose times never decrease, if
     the node encrypts two Sealed Messages (in this order, with the same key or
     with two different keys) to the same one-time prekey (suite, recipient,
@@ -1357,8 +1357,8 @@ theorem processBundle_replay {C : Crypto} {now now' : Nat} {s t s' : State} {M N
     rw [this]; rfl
   · cases hp
 
-/-- T8 (spec "Node State": outstanding Fetches and held Bundles are per suite;
-    former finding B1). A Bundle that answers a Fetch is processed with the
+/-- T8 (spec "Node State": outstanding Fetches and held Bundles are per suite).
+    A Bundle that answers a Fetch is processed with the
     state of the suite, once: the node holds it once (whatever the number of
     its identity keys), the Fetch is no longer outstanding, and no key's state
     changes. If that was the only outstanding Fetch for `N`, the same Bundle
@@ -1423,8 +1423,7 @@ theorem suiteView_not_own (C : Crypto) {n : SuiteNode} (hk : n.keys = []) (N : B
     messages of that suite, for example those of a successor"; "Processing a
     Retirement Message": "the node SHOULD send a Fetch for it: a relay that
     holds a Retirement message for the successor answers with it, and the
-    node then accepts it"; replaces the former
-    `Defect_successor_in_keyless_suite_unlearnable`). The state of a suite in
+    node then accepts it"). The state of a suite in
     which the node has no identity key, with a Fetch outstanding for `N`,
     accepts every valid Retirement message for `N` that changes its status:
     the status is recorded in the suite's table, the Fetch is no longer
@@ -1572,7 +1571,7 @@ theorem Limit_sequence_exhausted_no_notice (C : Crypto) (rl : RateLimit) (now : 
   omega
 
 /-- T9 ("such a peer still gets the message from a relay with a Fetch"). A
-    node that has a peer record for `N` — whatever its `last_sequence` — is
+    node that has a peer record for `N`, whatever its `last_sequence`, is
     concerned by `N` (rule 2) and accepts a valid Retirement message for `N`
     received as a message of type 0x05 or 0x06 (for example in the answer of
     a relay to a Fetch) that changes the status of `N`. -/
@@ -1587,7 +1586,7 @@ theorem T9_peer_gets_retirement_directly {C : Crypto} {rl : RateLimit} {now : Na
 /-! ## Findings -/
 
 
-/-! ## T10 (round nine, B3/C2): no Rotation of an own key that the node did not sign -/
+/-! ## T10: no Rotation of an own key that the node did not sign -/
 
 /-- The Rotations that the node signs in a run: those sent by a `rotate`
     operation of one of its keys (the only operation that signs one). -/
@@ -1860,8 +1859,8 @@ theorem RotKept.run {C : Crypto} {rl : RateLimit} :
     state whose kept Rotations are in `L` (for example none kept, `L = []`),
     at every step: every Rotation that the node sends as a message of type
     0x06 is one that it signed in the run (or was kept at the start), and
-    every Retirement Notice that it sends — signed with the key of the
-    Rotation or with any other of its keys of the suite — whose content is a
+    every Retirement Notice that it sends (signed with the key of the
+    Rotation or with any other of its keys of the suite) whose content is a
     Rotation for one of its own Node Identifiers carries such a Rotation.
     A Rotation that the node accepted and did not sign is never sent. -/
 theorem T10_own_rotation_signed (C : Crypto) (rl : RateLimit) (n : SuiteNode) (L : List Bytes)
@@ -1888,12 +1887,12 @@ theorem T10_own_rotation_signed (C : Crypto) (rl : RateLimit) (n : SuiteNode) (L
     simpa [List.append_assoc] using this
   · exact h2 N c b r q M N' ns nn hh hS (by rw [hsu]; exact hp) hN
 
-/-! ## T3/T10 (round nine, B2): no expired prekey, no one-time prekey twice -/
+/-! ## T3/T10: no expired prekey, no one-time prekey twice -/
 
 /-- T3 ("A sender MUST NOT encrypt two messages to the same one-time
     prekey", with the MAY "forget an entry after the prekey's `not_after`").
-    In any run of a node whose times never decrease — in which it may forget
-    the entries after their `not_after` (`forgetUsed`) — no two Sealed
+    In any run of a node whose times never decrease, in which it may forget
+    the entries after their `not_after` (`forgetUsed`), no two Sealed
     Messages are encrypted to the same one-time prekey (same suite,
     recipient, `prekey_id` and `not_after`): a second message to it would be
     sent after its `not_after` (`T3_node_one_time_once`), and the node
@@ -1949,7 +1948,7 @@ theorem T10_suite_sends_only_to_unexpired {C : Crypto} {rl : RateLimit} {now : N
   · exact T10_sends_only_to_unexpired C rl now (n.view C k) op' ho
   · cases he
 
-/-! ## T8 (round nine, B1): several Fetches for one Node Identifier -/
+/-! ## T8: several Fetches for one Node Identifier -/
 
 /-- Receiving a sequence of byte strings, counting the Bundles for `N` that
     are accepted. -/
@@ -2031,8 +2030,8 @@ theorem T8_bundles_at_most_fetches (C : Crypto) (rl : RateLimit) (N : Bytes) :
       | retirement N' st => simp only at h1 ⊢; omega
 
 /-- T8/T9 ("an accepted Retirement message for `N` ends all of them"). After
-    a Retirement message for `N` is accepted — received directly or in a
-    Retirement Notice — no Fetch for `N` is outstanding. -/
+    a Retirement message for `N` is accepted (received directly or in a
+    Retirement Notice), no Fetch for `N` is outstanding. -/
 theorem T8_retirement_ends_all_fetches {C : Crypto} {rl : RateLimit} {now : Nat} {s s' : State}
     {M N R : Bytes} {e : Event} (h : receiveDetailed C rl now s M = some (s', e))
     (he : retirementOf M e = some (N, R)) : N ∉ s'.pendingFetches := by
@@ -2050,7 +2049,7 @@ theorem T8_retirement_ends_all_fetches {C : Crypto} {rl : RateLimit} {now : Nat}
     obtain ⟨-, rfl⟩ := processRetirement_some.mp hr
     simp [applyRetirement]
 
-/-! ## T3 (round nine, C1): replay protection is per identity key -/
+/-! ## T3: replay protection is per identity key -/
 
 /-- T3 ("Replay protection": "since the signature covers the `receiver`, a
     message cannot be replayed to another identity key"). A Sealed Message
@@ -2077,7 +2076,7 @@ theorem T3_accepted_by_one_key {C : Crypto} {rl : RateLimit} {now now' : Nat} {s
   apply hid
   rw [← hB.rcv, ← hA.rcv, h4]
 
-/-! ## T11 (round nine, C8): the key that accepted a message answers it -/
+/-! ## T11: the key that accepted a message answers it -/
 
 /-- The answer of a suite to a received byte string `M`, decided in the state
     `n` that received it: the operation of the identity key that processed
@@ -2092,8 +2091,8 @@ def SuiteNode.answerOp (C : Crypto) (app : App) (n : SuiteNode) (M : Bytes) (e :
     accepted the message; no other identity key of the node answers for
     it"). The answer to a Sealed Message accepted by a suite is an operation
     of the key `k` that accepted it (its Node Identifier is the `receiver`),
-    to the `sender`; for any key of the suite with another Node Identifier —
-    for example the successor of a rotated key — the answer is not an
+    to the `sender`; for any key of the suite with another Node Identifier
+    (for example the successor of a rotated key), the answer is not an
     operation of that key. -/
 theorem T11_suite_answer_by_accepting_key {C : Crypto} {rl : RateLimit} {now : Nat} {app : App}
     {n n' : SuiteNode} {M rand : Bytes} {a : Accepted} {op : SuiteOp}

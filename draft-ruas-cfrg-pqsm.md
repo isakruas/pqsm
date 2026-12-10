@@ -107,8 +107,7 @@ Many peer-to-peer systems move messages between nodes that are not
 online at the same time, through relays operated by third parties.
 Such systems need confidentiality and authentication that do not depend
 on the relays, and they increasingly need protection against attackers
-who record traffic today in order to decrypt it with a quantum computer
-later.
+who record traffic today to decrypt it with a quantum computer later.
 
 PQSM addresses this setting with self-contained messages: no session is
 established, and each message can be decrypted and authenticated on its
@@ -943,8 +942,7 @@ message and stops.
    `OpenBase` ({{encryption}}). If decryption fails, reject.
 
 7. If the plaintext is shorter than `45 + Nik + Nsig` bytes, reject.
-   (After step 3 this cannot occur with the AEAD of this document;
-   the check is kept for robustness.)
+   (After step 3 this cannot occur with the AEAD of this document.)
    Parse the Inner Message. If `content_type` is not 0x01, 0x02, 0x03,
    0x04 or 0x05, if the plaintext length is not
    `45 + Nik + content_length + Nsig`, or if `content_length` does not
@@ -1570,9 +1568,7 @@ transport.
 Implementations MUST accept messages with a `body_length` up to 65535
 bytes, and MAY accept larger ones. A node SHOULD split its one-time
 prekeys over several Publish messages so that each `body_length` is at
-most 65535. Relays do not exchange messages with each other: a sender
-reaches the relays of a recipient through the relay list of that
-recipient ({{node-relays}}).
+most 65535.
 
 # Security Considerations {#security}
 

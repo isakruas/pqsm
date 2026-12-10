@@ -1,10 +1,9 @@
 /-
   T5 for the per-suite model: closed theorems on the toy instance
   (`Toy.crypto`, which satisfies `Crypto.Correct`), proved by `decide`
-  (evaluation by the kernel, no compiled code). They replace the `#eval`
-  checks of round seven: two identity keys of one suite, the node's own Node
-  Identifiers, the A2 scenario, and a successor in a suite without identity
-  key.
+  (evaluation by the kernel, no compiled code). They cover two identity
+  keys of one suite, the node's own Node Identifiers, the exception of step
+  10, and a successor in a suite without identity key.
 -/
 import Pqsm.Theorems.NonVacuity
 import Pqsm.Theorems.SuiteNode
@@ -82,7 +81,7 @@ def mkNotice (q ct : Nat) (content : Bytes) : Bytes :=
   (buildSealed crypto { sender with sequence := q } (receiver.ownId crypto) preSigned.kind
     preSigned.prekeyId preSigned.pk ct content []).2
 
-/-- The A2 scenario: `A` (`sender`) rotated at the peer by a Rotation that
+/-- The step-10 exception scenario: `A` (`sender`) rotated at the peer by a Rotation that
     another holder of A's key signed; the owner's `R1` in a Retirement Notice
     signed with `A`. -/
 def a2Check : Option (Bool × Bool × Bool × Bool × Bool) :=
@@ -103,7 +102,7 @@ def a2Check : Option (Bool × Bool × Bool × Bool × Bool) :=
     | none => none
   | none => none
 
-/-- T5 (A2, step-10 exception): the peer accepts the owner's Rotation in a
+/-- T5 (exception of step 10): the peer accepts the owner's Rotation in a
     notice signed with the retired key and has `A` revoked; a Data message
     from `A` and a notice from `A` for another node are rejected. -/
 theorem T5_a2_nonvacuous : a2Check = some (true, true, true, false, false) := by decide

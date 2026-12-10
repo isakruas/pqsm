@@ -274,7 +274,7 @@ open Pqsm
 #print axioms T8_suite_bundle_once
 #print axioms T10_prekey_generated_bounded
 #print axioms T10_prekey_lifetime_bounded
--- round eight: a supported suite without identity key; delivery limits
+-- A supported suite without identity key; delivery limits
 #print axioms T9_keyless_suite_learns
 #print axioms T9_suite_fetch_outstanding
 #print axioms T9_supported_suite_learns
@@ -285,7 +285,8 @@ open Pqsm
 #print axioms Limit_sequence_exhausted_no_notice
 #print axioms T9_peer_gets_retirement_directly
 #print axioms T9_retired_sender_only_revokes
--- round nine
+-- Own Rotations, one-time prekeys and Fetches per suite; answers by the
+-- accepting key
 #print axioms T10_own_rotation_signed
 #print axioms T3_node_one_time_never_twice
 #print axioms T3_suite_one_time_never_twice
@@ -295,7 +296,8 @@ open Pqsm
 #print axioms T3_accepted_by_one_key
 #print axioms T11_suite_answer_by_accepting_key
 #print axioms T11_suite_retired_key_no_answer
--- round ten
+-- Relay addresses, relay lists, Contacts and retrieval ("Relays and
+-- Prekey Distribution")
 #print axioms T1_relay_address
 #print axioms T1_relay_list
 #print axioms T1_contact
@@ -322,7 +324,8 @@ open Pqsm
 #print axioms T4_delivery_through_relay
 #print axioms Toy.T5_relay_list_nonvacuous
 #print axioms Toy.T5_retrieval_nonvacuous
--- round eleven
+-- Relay table order, rate limits, removed relays, successor relays,
+-- delivery order
 #print axioms T14_relay_table_no_regress
 #print axioms T14_stale_relay_list_ignored
 #print axioms T14_rate_limited_accepted_later
@@ -336,7 +339,7 @@ open Pqsm
 #print axioms Toy.Limit_relays_reorder_loss
 #print axioms Toy.T5_rate_limited_retrieved_again
 #print axioms Toy.T5_successor_fetchable
--- round twelve
+-- Unknown Retrieval Acks, withheld batches, one-time prekeys in transit
 #print axioms T14_unknown_ack_ignored
 #print axioms T14_withheld_batch_kept
 #print axioms T14_successor_fetchable_later
@@ -344,7 +347,8 @@ open Pqsm
 #print axioms Limit_retired_one_time_lost
 #print axioms Toy.T5_withheld_ack_keeps_batch
 #print axioms Toy.T5_one_time_grace
--- round thirteen
+-- One batch at a time per connection; closed connections; per-suite toy
+-- instances
 #print axioms T14_no_batch_while_waiting
 #print axioms T14_closed_inert
 #print axioms T14_earlier_before_later
@@ -467,7 +471,7 @@ open Pqsm
     (answer.map fun M => (4, M))).1
   (isRev (run.1.store .s01 N).retStatus, answer.length, isRev (node.retired N),
    (node.retired N).isSome, isRev (both.retired N))
--- The former defect S: the holder of the key of N (suite 0x01) signs a
+-- A Rotation without a Successor structure: the holder of the key of N (suite 0x01) signs a
 -- Rotation to a successor of suite 0x02 whose `successor` field is not a
 -- Successor structure, and a complete Rotation to a successor of suite 0x01.
 -- Both are valid for every party. A relay that supports only suite 0x01 has
@@ -492,11 +496,10 @@ open Pqsm
     (answer.map fun M => (4, M))).1
   (isRev (run.1.store .s01 N).retStatus, answer.length, isRev (both.retired N),
    (both.retired N).isSome, (((relayStep C 5 run.1 rev).1).store .s01 N).retMsgs.length)
--- (The former defect U — a Rotation whose `successor` field was replaced —
--- has no check here: its rejection rests on the signature of the retired key
--- over the hash of `successor` (`T9_rotation_only_as_signed`, under
--- `Unforgeable`), and the toy `verify` accepts every signature of the right
--- length.)
+-- A Rotation whose `successor` field was replaced has no check here. Its
+-- rejection rests on the signature of the retired key over the hash of
+-- `successor` (`T9_rotation_only_as_signed`, under `Unforgeable`), and the
+-- toy `verify` accepts every signature of the right length.
 -- The successor check: a node that supports only suite 0x01 accepts the
 -- honest Rotation to a successor of suite 0x02 and reports the successor as
 -- not verified; a node that supports both suites reports it as verified; the
@@ -527,7 +530,7 @@ open Pqsm
   match receive C rl 0 Toy.receiver rev with
   | some (s1, _) => (true, s1.own.map OwnRet.exposed, (s1.retired own).isSome)
   | none => (false, none, false)
--- The former defect H: a node sends a Rotation and then a Revocation of its
+-- A node sends a Rotation and then a Revocation of its
 -- own key; each is applied to its own state, so its own Node Identifier is
 -- rotated, then revoked. When its own Revocation comes back it rejects it and
 -- does not treat its key as exposed. It keeps a copy of both.
@@ -640,8 +643,8 @@ open Pqsm
    ids [.msg .stream t (pubMsg (t + 100) 4), .msg (.datagram false) (t + 10) f,
         .msg .stream (t + 20) f])
 
--- The per-suite checks of round seven (two keys of one suite, own Node
--- Identifiers, A2, a successor in a suite without identity key) are now
+-- The per-suite checks (two keys of one suite, own Node Identifiers, the
+-- step-10 exception, a successor in a suite without identity key) are
 -- closed theorems: `Toy.T5_two_keys_nonvacuous`, `Toy.T5_own_ids_nonvacuous`,
 -- `Toy.T5_a2_nonvacuous`, `Toy.T5_keyless_successor_nonvacuous`
 -- (`Pqsm/Theorems/ToySuite.lean`).

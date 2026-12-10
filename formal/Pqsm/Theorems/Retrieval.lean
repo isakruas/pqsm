@@ -388,8 +388,8 @@ theorem relayListOf_accepted {C : Crypto} {rl : RateLimit} {now : Nat} {n n' : S
     entry of `N` stays the same, or it becomes the relay list of a Contact
     for `N` of the suite with the sequence recorded before, or the valid
     relay list of a Relay List content that an identity key of the suite
-    accepted from `N` — and then `N` was not retired and the content is
-    newer than the recorded one — or, if `N` had no entry, the relay list of
+    accepted from `N` (and then `N` was not retired and the content is
+    newer than the recorded one), or, if `N` had no entry, the relay list of
     `N0` for an accepted Rotation of `N0` whose verified successor is `N`,
     or for a Rotation of `N0` recorded earlier whose successor `N` the node
     verifies later. -/
@@ -496,14 +496,13 @@ theorem T14_stale_relay_list_ignored {C : Crypto} {rl : RateLimit} {now : Nat} {
     identity keys of a suite: "The `sequence` numbers of `N` come from one
     counter, so the greatest is the most recent; a Relay List that arrives
     after a more recent one changes nothing"). In any run of a node with
-    all its identity keys of a suite — Contacts, received byte strings,
-    Fetches, sending, any order — once some identity key of the suite has
+    all its identity keys of a suite (Contacts, received byte strings,
+    Fetches, sending, in any order), once some identity key of the suite has
     accepted a Relay List content from `N` with sequence `q`, the relay
     table records for `N` a sequence of at least `q` at every later point:
     no later Relay List with a lower sequence, accepted by the same or by
     another identity key, is recorded (`T14_stale_relay_list_ignored`), and
-    no Contact or Rotation lowers it. This replaces the round-ten witness
-    `Defect_relay_table_regresses`. -/
+    no Contact or Rotation lowers it. -/
 theorem T14_relay_table_no_regress (C : Crypto) (rl : RateLimit) (r : RNode)
     (pre post : List (Nat × ROp)) (now : Nat) (src : RelayAddress) (M N : Bytes)
     (n' : SuiteNode) (e : Event) (l : List RelayAddress) (q : Nat)
@@ -1180,7 +1179,7 @@ theorem T14_retrieve_authentic {C : Crypto} {signedBy : Suite → Bytes → Byte
   · rw [h1] at h; simp at h
 
 /-- T14, with `NodeIdInjective`: the identity key that signed is the one of
-    `N` — no party without the private key of `N` can retrieve its
+    `N`: no party without the private key of `N` can retrieve its
     messages. -/
 theorem T14_retrieve_by_key_holder {C : Crypto} {signedBy : Suite → Bytes → Bytes → Prop}
     (hU : Unforgeable C signedBy) (hI : NodeIdInjective C) {own : List RelayAddress}
@@ -1226,8 +1225,8 @@ theorem T14_challenge_single_use (C : Crypto) (own : List RelayAddress) (via : T
     honest holder of the identity key `pk` of `N` sign `retrieve_signed_data`
     only over the pairs (challenge, address) of `L`. A relay whose own
     addresses and current challenge `ch` are not one of those pairs accepts
-    no Retrieve for `N` — whatever Retrieve, from whatever party (for example
-    one that the node sent to another relay, or one sent on another
+    no Retrieve for `N`, whatever the Retrieve and whatever the party (for
+    example one that the node sent to another relay, or one sent on another
     connection, whose challenge was another one). -/
 theorem T14_retrieve_not_reusable {C : Crypto} {signedBy : Suite → Bytes → Bytes → Prop}
     (hU : Unforgeable C signedBy) (hI : NodeIdInjective C) (s : Suite) (pk : Bytes)
@@ -1559,12 +1558,11 @@ theorem connStep_retStatus (C : Crypto) (own : List RelayAddress) (via : Transpo
     connection whose batches satisfy `ConnInv` (every connection from the
     empty one: `ConnInv.empty`, `ConnInv.step`, `ConnInv.push`), let the
     batch numbered `b` wait for its Ack and contain the stored message `m`.
-    Whatever happens next on the connection and at the relay — Retrieval
+    Whatever happens next on the connection and at the relay (Retrieval
     Acks for any other batch, pushes of further batches, new messages,
-    Publishes, Retirement messages — as long as no Retrieval Ack names `b`,
+    Publishes, Retirement messages), as long as no Retrieval Ack names `b`,
     the batch keeps waiting and `m` stays stored, unless the Node Identifier
-    becomes revoked (then the relay deletes all its messages). This replaces
-    the round-eleven witness `Defect_skipped_ack_deletes_batch`. -/
+    becomes revoked (then the relay deletes all its messages). -/
 theorem T14_withheld_batch_kept (C : Crypto) (own : List RelayAddress) (via : Transport)
     (s : Suite) (N : Bytes) (b : Nat) (ms : List Bytes) (m : Bytes) (hm : m ∈ ms) :
     ∀ (evs : List ConnEv) (R : Relay) (c : Conn), ConnInv c → c.session = some (s, N) →
@@ -1723,8 +1721,8 @@ theorem relayRunAll_pair_kept (C : Crypto) (s : Suite) (N m m' : Bytes) :
     messages "in the order in which it received them"; a node that withholds
     an Ack "closes the connection, so that the relay sends it no later batch
     before the messages of this one, and retrieves again on a new one").
-    Let `m` be stored at the relay for (`s`, `N`) — a message of a batch
-    whose Ack the node withheld, for example. In any later run of the relay
+    Let `m` be stored at the relay for (`s`, `N`), for example a message of a
+    batch whose Ack the node withheld. In any later run of the relay
     in which it accepts a message `m'` for (`s`, `N`), at the end `m` is
     still stored before `m'` (or `N` is revoked and nothing is stored). So
     batch 0 of the next retrieval (`T14_retrieve_authentic`: every stored
@@ -1733,8 +1731,8 @@ theorem relayRunAll_pair_kept (C : Crypto) (s : Suite) (N m m' : Bytes) :
     message of the same sender is accepted before `m` because of retrieval,
     and step 10 rejects none of them for that reason. Together with
     `T14_no_batch_while_waiting` and `T14_closed_inert` (no batch is pushed
-    while one waits, and nothing more on a closed connection), this replaces
-    the round-twelve witness `Defect_withheld_then_pushed_lost`. -/
+    while one waits, and nothing more on a closed connection), a message
+    whose batch was withheld is not lost. -/
 theorem T14_earlier_before_later (C : Crypto) (s : Suite) (N m m' : Bytes) (t : Nat) :
     ∀ (tr : List (Nat × Bytes)) (R : Relay),
       (m ∈ (R.store s N).mail ∨ (R.store s N).retStatus = some .revoked) →
@@ -1784,8 +1782,8 @@ theorem T13_unverified_retrieval_rejected (C : Crypto) (own : List RelayAddress)
 
 /-- T3/T14 ("A Sealed Message that a node receives twice is rejected the
     second time … so sending a batch again after a lost Retrieval Ack is
-    safe"). In any sequence of received byte strings — a batch followed by
-    the same batch again, for example — the Inner Messages that one identity
+    safe"). In any sequence of received byte strings (for example a batch
+    followed by the same batch again), the Inner Messages that one identity
     key accepts are pairwise different: each is accepted at most once. -/
 theorem T3_batch_resend_harmless (C : Crypto) (rl : RateLimit) (s : State)
     (Ms : List (Nat × Bytes)) :
@@ -1832,8 +1830,7 @@ theorem RNode.runBatch_flag (C : Crypto) (rl : RateLimit) (now : Nat) (src : Rel
     batch only with the number of its Retrieval End, when the `count` of the
     Retrieval End is the number of messages that it received in it, after
     processing every one of them, and only if it rejected none of them only
-    because of its rate limit. (Statement extended in round eleven by the
-    last conjunct, and in round twelve by the batch number.) -/
+    because of its rate limit. -/
 theorem T14_ack_after_processing (C : Crypto) (rl : RateLimit) (now : Nat) (src : RelayAddress)
     (r r' : RNode) (batch : List Bytes) (num count k : Nat) (outs : List (Nat × RRes))
     (h : nodeBatch C rl now src r batch num count = (r', outs, some k)) :
@@ -1944,8 +1941,8 @@ theorem KeyRelays.run_lastPub :
 /-- T14 (spec "Relays of a Node": "MUST continue to retrieve from a relay
     that it removed from its relay list until 30 days after it last published
     prekeys there, since senders can hold Bundles from that relay until
-    then"). In any run of the relay list of an identity key — publishing,
-    adding and removing relays in any order — if the key published at relay
+    then"). In any run of the relay list of an identity key (publishing,
+    adding and removing relays in any order), if the key published at relay
     `a` at time `t` a Prekey Record with `not_after ≤ t + 30 days` (every
     valid one, `validRecord`), then at every later time `now` before that
     `not_after`, while a sender can still use a Bundle with it, `a` is among
@@ -2013,8 +2010,7 @@ theorem T14_removed_relay_released (k : KeyRelays) (a : RelayAddress) (t u now :
     successor `S` of the same suite is verified, the node holds the relay
     list `l` of `N` and none for `S`: afterwards the relay table holds `l`
     for `S` without a sequence, and a Fetch for `S` to any relay of `l` is
-    sent there whenever the suite sends it. This replaces the round-ten
-    witness `Defect_successor_not_fetchable`. -/
+    sent there whenever the suite sends it. -/
 theorem T14_successor_fetchable {C : Crypto} {rl : RateLimit} {now : Nat} {r : RNode}
     {src : RelayAddress} {M N S X : Bytes} {n' : SuiteNode} {e : Event} {l : List RelayAddress}
     {q : Option Nat}
@@ -2274,9 +2270,9 @@ theorem retrieveMessage_decode {C : Crypto} (hC : C.Correct) (s : Suite) (r : By
     `T4_completeness`) and sends it to a relay that supports the suite, at
     which the recipient published in the last 30 days and is not revoked.
     Then: the relay stores the message unmodified; when the recipient
-    retrieves there — a Retrieve signed with its identity key over the
-    relay's challenge (sent on this connection less than 60 seconds before
-    for its Node Identifier) and over one of the relay's own addresses —
+    retrieves there (a Retrieve signed with its identity key over the
+    relay's challenge, sent on this connection less than 60 seconds before
+    for its Node Identifier, and over one of the relay's own addresses),
     the relay hands out a batch that contains the message; and the recipient
     accepts it, delivering the sender's Node Identifier, the content type and
     the content. Hypotheses: `Crypto.Correct` only. -/

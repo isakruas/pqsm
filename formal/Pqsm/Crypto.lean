@@ -6,12 +6,12 @@
   honest operations round-trip). Security assumptions are separate predicates
   (`Unforgeable`, `NodeIdInjective`) and are taken as explicit hypotheses by
   the theorems that need them:
-  * `Unforgeable`    — used by T6 (`T6_authentication`, `T6_binding`) and T8
-                       (`T8_prekey_authenticity`, `T8_bundle_answers_fetch`).
-  * `NodeIdInjective` — used by T6 (uniqueness of the signer,
-                       `T6_authentication`, `T6_binding`, `T6_peer_ik_consistent`)
-                       and T8 (`T8_prekey_authenticity_unique`).
-  * `Crypto.Correct` — used by T4 (completeness) and T5 (non-vacuity).
+  * `Unforgeable`: used by T6 (`T6_authentication`, `T6_binding`) and T8
+    (`T8_prekey_authenticity`, `T8_bundle_answers_fetch`).
+  * `NodeIdInjective`: used by T6 (uniqueness of the signer,
+    `T6_authentication`, `T6_binding`, `T6_peer_ik_consistent`) and T8
+    (`T8_prekey_authenticity_unique`).
+  * `Crypto.Correct`: used by T4 (completeness) and T5 (non-vacuity).
   T1, T2, T3, T7, `T8_bundle_replay_rejected` and the relay part of T8 use no
   cryptographic hypothesis. For T9 see `Pqsm/Theorems/Retirement.lean`:
   `T9_retirement_authentic*` use `Unforgeable` (and `NodeIdInjective` for the

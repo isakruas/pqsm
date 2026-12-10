@@ -48,7 +48,7 @@ def Relay.update (R : Relay) (s : Suite) (n : Bytes) (e : RelayEntry) : Relay :=
 
 /-- Store the valid one-time prekeys whose id was never stored, in order.
     (Records are processed one at a time, so a duplicate id inside the same
-    Publish is stored only once — see the spec-issue report.) -/
+    Publish is stored only once.) -/
 def addOneTime (valid : PrekeyRecord → Bool) :
     List PrekeyRecord → List PrekeyRecord × List (Nat × Nat) →
       List PrekeyRecord × List (Nat × Nat)

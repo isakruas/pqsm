@@ -21,7 +21,7 @@ SHA-256, scrypt and XChaCha20-Poly1305 for the encryption of state at
 rest, and the random number generator. The implementation contains no
 cryptographic algorithm of its own.
 
-**This implementation has not had an independent security audit.** Read
+This implementation has not had an independent security audit. Read
 "Security notes" before relying on it.
 
 Contents: [Build and install](#build-and-install) ·
@@ -233,87 +233,114 @@ would be ahead of its disk). `addresses` prints the relay's own addresses.
 
 The daemon runs the library's policy engine (`Agent`, `src/agent.cpp`) on
 an event loop. The engine performs no I/O: it queues frames for relays and
-items for the inbox, and the daemon commits the state to disk **before**
+items for the inbox, and the daemon commits the state to disk before
 any of them leaves the process. Timers come from `Agent::nextDeadline()` and
 `Agent::tick()`, also in `Node` and `Relay`.
 
-* **Relays of a key.** Each identity key has a relay list (1 to 16
-  addresses). A new list is staged: the key's prekeys are published at its
-  new relays, the list takes effect once those Publish messages are written
-  (so a relay is never advertised before it holds the prekeys), and then a
-  Relay List (content type 0x05, never acknowledged) goes to every peer.
-  A Relay List also goes before the first message of a key to each peer.
-  For every relay removed from the list, the key keeps retrieving there
-  until it has retrieved once at least 30 days after its last Publish there.
-* **Prekeys.** A full Publish (signed prekey and `one_time_prekeys`
-  one-time prekeys) at each relay of the list; one-time prekeys are
-  restocked at a relay after each retrieval there when fewer than
-  `one_time_prekeys_low` of those published there are unused and
-  unexpired (the relay does not report its stock, so the node counts what
-  it published there and what it received). Publish messages are split so
-  that each `body_length` is at most 65535. The signed prekey is replaced
-  every `signed_prekey_interval` (default 7 days) and published at once. A
-  self-check Fetch of each key at each of its relays (every
-  `self_check_interval`) that gets no Bundle, or a Bundle with an older
-  signed prekey, makes the node publish there again. One-time prekey
-  private keys are deleted when a message to them is accepted, and no
-  later than two days after their `not_after`.
-* **Sending.** A message needs a relay list for the recipient (from a
-  Contact, a Relay List, or inherited by a verified successor). A message
-  is a job: Fetch for the recipient at a relay of its list (one Bundle per
-  message; one Fetch per suite while the suite is unknown), send the Sealed
-  Message to the relay that gave the Bundle, then wait for the
-  Acknowledgment. Each recipient has one relay, kept until it does not
-  answer (connection refused or a Fetch timeout); then the next relay of
-  the list is used. Without an Acknowledgment the content is resent in a
-  new message after `resend_interval`, up to `max_send_attempts`.
-* **Receiving.** Each own key that can sign retrieves at each relay it
-  retrieves from, on its own connection: Retrieve Request, Challenge,
-  Retrieve (signed over the relay's address as written in the list), batch
-  0 with every stored message, Retrieval End, then later batches as
-  messages arrive. Each batch is processed (12 receive steps) and then
-  acknowledged with a Retrieval Ack, which makes the relay delete it. A
-  batch with a message rejected only by the step-11 limit on new peer
-  records is not acknowledged: the node closes the connection and
-  retrieves again on a new one. A new retrieval starts at least every
-  `retrieval_interval`; a failed one is retried with backoff. Accepted Data
-  goes to the inbox (a repeated `data_id` is not delivered twice) and is
-  acknowledged; Data Requests are answered; Acknowledgments close jobs.
-* **Transport.** One transport per recipient: with `transport = udp`,
-  datagrams to the `udp` address of the same host as the relay used, while
-  every message to that recipient fits, and the stream from the first one
-  that does not, for good. Fetches, Publish and retrieval always use the
-  stream; the relay rejects a Fetch, Retrieve Request or Retrieve received
-  over UDP.
-* **Retiring own keys.** Every `rotation_interval` (default 90 days) a key
-  is rotated: the successor is created with the retired key's relay list,
-  its pre-signed Revocation stored, its prekeys published at the retired
-  key's relays (and kept published there for at least 30 days, as long as
-  they are in its list), and only then the Rotation is sent to every relay
-  (if `rotation_to_relays`) and as a Retirement Notice to every peer.
-  `revoke` sends the Revocation to every relay and every peer and deletes
-  the prekey private keys at once. A rotated key keeps retrieving with its
-  own identity key: its private key is deleted once its Retirement Notices
-  are sent, `retired_key_grace` has passed and it has retrieved once at each
-  of its relays after that, and in any case 29 days after the Rotation; a
-  revoked key's private key goes once its Notices are sent or after
-  `retired_key_grace`. Every prekey private key is deleted within 30 days.
-  Retirement messages and Notices are queued durably and resent until
-  written; Notices are jobs with the resend rules of any message.
-* **Exposure.** A Revocation or Rotation of an own key that the node did not
-  send (found by the periodic self-check Fetch, or by a peer's Notice) marks
-  the key exposed. The node then sends, to every relay and peer, a new
-  Revocation if it holds the private key, else the pre-signed one, else the
-  copy of its own first Rotation; drops any queued Publish of the key; and
-  creates a new identity key if `replace_retired_keys`.
-* **Following successors.** A Fetch for a rotated recipient is answered by
-  the relay with the Rotation; the node records the status and, if the
-  successor is verified, sends to the successor (at most
-  `max_rotations_followed` times per message). On accepting a Rotation
-  with a verified successor (or verifying it later), the relay list of the
-  retired Node Identifier is recorded for the successor if the table has
-  none, without a sequence. A successor that is not verified, a revoked
-  recipient, or a suite without a usable key fails the job.
+### Relays of a key
+
+Each identity key has a relay list of 1 to 16 addresses. A new list is
+staged: the key's prekeys are published at its new relays, the list
+takes effect once those Publish messages are written (so a relay is never
+advertised before it holds the prekeys), and then a Relay List (content
+type 0x05, never acknowledged) goes to every peer. A Relay List also goes
+to each peer before the first message of a key. For every relay removed
+from the list, the key keeps retrieving there until it has retrieved once
+at least 30 days after its last Publish there.
+
+### Prekeys
+
+The node sends a full Publish (signed prekey and `one_time_prekeys`
+one-time prekeys) to each relay of the list. After each retrieval at a
+relay, it restocks one-time prekeys there when fewer than
+`one_time_prekeys_low` of those it published there are unused and
+unexpired; the relay does not report its stock, so the node counts what
+it published and what it received. Publish messages are split so that
+each `body_length` is at most 65535. The signed prekey is replaced every
+`signed_prekey_interval` (default 7 days) and published at once. Every
+`self_check_interval` the node sends a Fetch for each of its keys to
+each relay of the key; if it gets no Bundle, or a Bundle with an older
+signed prekey, it publishes there again. The private key of a one-time
+prekey is deleted when a message to it is accepted, and no later than two
+days after its `not_after`.
+
+### Sending
+
+A message needs a relay list for the recipient, from a Contact, a Relay
+List, or inherited by a verified successor. Each message is a job: a
+Fetch for the recipient at a relay of its list (one Bundle per message;
+one Fetch per suite while the recipient's suite is unknown), the Sealed
+Message to the relay that gave the Bundle, then the wait for the
+Acknowledgment. Each recipient has one relay, kept until it does not
+answer (connection refused or a Fetch timeout); the node then uses the
+next relay of the list. Without an Acknowledgment the content is sent
+again in a new message after `resend_interval`, up to
+`max_send_attempts` times.
+
+### Receiving
+
+Each own key that can sign retrieves at each of its relays on its own
+connection: Retrieve Request, Challenge, Retrieve (signed over the
+relay's address as written in the list), batch 0 with every stored
+message, Retrieval End, then later batches as messages arrive. Each batch
+is processed (the 12 receive steps) and then acknowledged with a
+Retrieval Ack, after which the relay deletes it. A batch with a message
+rejected only by the step-11 limit on new peer records is not
+acknowledged: the node closes the connection and retrieves again on a new
+one. A new retrieval starts at least every `retrieval_interval`, and a
+failed one is retried with backoff. Accepted Data goes to the inbox (a
+repeated `data_id` is not delivered twice) and is acknowledged; Data
+Requests are answered; Acknowledgments close jobs.
+
+### Transport
+
+The node uses one transport per recipient. With `transport = udp` it
+sends datagrams to the `udp` address of the same host as the relay used,
+as long as every message to that recipient fits, and switches to the
+stream for good at the first message that does not. Fetches, Publish
+messages and retrieval always use the stream; the relay rejects a Fetch,
+Retrieve Request or Retrieve received over UDP.
+
+### Retiring own keys
+
+Every `rotation_interval` (default 90 days) a key is rotated. The
+successor is created with the retired key's relay list, its pre-signed
+Revocation is stored, and its prekeys are published at the retired key's
+relays (and kept published there for at least 30 days while those relays
+are in its list). Only then is the Rotation sent to every relay (if
+`rotation_to_relays`) and, as a Retirement Notice, to every peer.
+
+`revoke` sends the Revocation to every relay and every peer and deletes
+the prekey private keys at once.
+
+A rotated key keeps retrieving with its own identity key. Its private key
+is deleted once its Retirement Notices are sent, `retired_key_grace` has
+passed and it has retrieved once at each of its relays after that, and in
+any case 29 days after the Rotation. The private key of a revoked key is
+deleted once its Notices are sent or after `retired_key_grace`. Every
+prekey private key is deleted within 30 days. Retirement messages and
+Notices are queued durably and sent again until written; Notices are jobs
+with the resend rules of any message.
+
+### Exposure
+
+A Revocation or Rotation of an own key that the node did not send, found
+by the periodic self-check Fetch or in a peer's Notice, marks the key
+exposed. The node then sends to every relay and peer a new Revocation if
+it holds the private key, else the pre-signed one, else the copy of its
+own first Rotation. It drops any queued Publish of the key, and creates a
+new identity key if `replace_retired_keys` is set.
+
+### Following successors
+
+A relay answers a Fetch for a rotated recipient with the Rotation. The
+node records the status and, if the successor is verified, sends to the
+successor, at most `max_rotations_followed` times per message. When it
+accepts a Rotation with a verified successor, or verifies the successor
+later, the relay list of the retired Node Identifier is recorded for the
+successor, without a sequence, if the table has none for it. A successor
+that is not verified, a revoked recipient, or a suite without a usable
+key fails the job.
 
 ## On-disk format
 
@@ -422,35 +449,43 @@ stops the relay.
 
 ## Security notes
 
-* **No independent security audit.** The protocol is an Internet-Draft
-  under development.
-* **Authenticated channel.** Give your Contact to peers, and obtain
-  theirs, through a channel that authenticates them. PQSM authenticates
-  messages to a Node Identifier, not to a person. A Contact's relay list is
-  not signed: a wrong one can only make messages undeliverable (they are
-  still encrypted to the Node Identifier's prekeys).
-* **Passphrase.** The state is only as strong as the passphrase against
-  offline guessing (scrypt, default N = 2^15, r = 8, p = 1). Use a long
-  passphrase or a random key file. `$PQSM_PASSPHRASE` is visible to other
-  processes of the same user and is meant for automation.
-* **What is not encrypted at rest:** received payloads in `inbox/`, offered
-  files, logs (which contain Node Identifiers, sizes, relay addresses and
-  timings, never keys or content), relay state.
-* **Rollback.** A complete copy of an old state directory, restored as a
-  whole, is not detected. Restoring an old state can make the node reuse
-  one-time prekeys, accept replays and forget retirements: never do it.
-* **Pre-signed Revocations** are kept in `presigned_dir`, which holds no
-  private key. Put it on separate media to be able to revoke a key whose
-  state is lost.
-* **Memory.** Private keys are wiped from memory when freed; the process is
-  not protected against a local attacker of the same user (core dumps,
-  `ptrace`). Consider disabling core dumps.
-* **Metadata.** Relays see which Node Identifiers fetch and receive, the
-  sizes and the times; the sender of a Sealed Message is hidden inside it.
-  Use an anonymity network if that matters.
-* **Relays are not trusted** for confidentiality or authenticity; a
-  malicious relay can drop, delay or replay messages, and hand out a
-  one-time prekey twice (the recipient rejects the second message).
+The implementation has had no independent security audit, and the
+protocol is an Internet-Draft under development.
+
+Give your Contact to peers, and obtain theirs, through a channel that
+authenticates them. PQSM authenticates messages to a Node Identifier, not
+to a person. The relay list of a Contact is not signed: a wrong one can
+only make messages undeliverable, since they are still encrypted to the
+prekeys of the Node Identifier.
+
+The state is only as strong as the passphrase against offline guessing
+(scrypt, default N = 2^15, r = 8, p = 1). Use a long passphrase or a
+random key file. `$PQSM_PASSPHRASE` is visible to other processes of the
+same user and is meant for automation.
+
+Not encrypted at rest: received payloads in `inbox/`, offered files, logs
+(which contain Node Identifiers, sizes, relay addresses and timings,
+never keys or content) and relay state.
+
+A complete copy of an old state directory, restored as a whole, is not
+detected. Restoring an old state can make the node reuse one-time
+prekeys, accept replays and forget retirements. Never do it.
+
+Pre-signed Revocations are kept in `presigned_dir`, which holds no
+private key. Put it on separate media to be able to revoke a key whose
+state is lost.
+
+Private keys are wiped from memory when freed. The process is not
+protected against a local attacker running as the same user (core dumps,
+`ptrace`); consider disabling core dumps.
+
+Relays see which Node Identifiers fetch and receive, the sizes and the
+times. The sender of a Sealed Message is hidden inside it. Use an
+anonymity network if that matters.
+
+Relays are not trusted for confidentiality or authenticity. A malicious
+relay can drop, delay or replay messages, and hand out a one-time prekey
+twice; the recipient then rejects the second message.
 
 ## Conformance: MUSTs and SHOULDs
 
@@ -497,13 +532,7 @@ processes (`tests/e2e/e2e.sh`).
 | Security: relays SHOULD limit storage and rate per source and per Node Identifier, SHOULD NOT delete retirement statuses | `relay.cpp`, `config.cpp` | `test_limits` (one test per limit) |
 | Security: SHOULD store private keys in protected storage | `storage.cpp` (scrypt + XChaCha20-Poly1305, 0600/0700, lock) | `test_storage` |
 | Security: SHOULD send the Retirement message to relays as well as peers | `agent.cpp` `distribute` | `test_agent` |
-| Security: anonymity network, binding Node Identifiers to identities | deployment and application matters | — |
-
-Relays do not exchange messages with each other: a sender reaches the
-relays of a recipient through the recipient's relay list (from a Contact
-or a Relay List content), and each relay stores what it is given until
-the recipient retrieves it with the authenticated retrieval of the
-specification (messages 0x07 to 0x0B).
+| Security: anonymity network, binding Node Identifiers to identities | deployment and application matters | not applicable |
 
 ## Library and tests
 
@@ -621,7 +650,7 @@ Determinism:
   || 0x00 || label || 0x00 || uint32(i))` for i = 0, 1, ..., truncated to
   n bytes.
 * Ed25519 signing is deterministic. ML-DSA-65 signatures use the
-  deterministic variant (rnd = 0^32) **only for vectors**, through
+  deterministic variant (rnd = 0^32) only for vectors, through
   BoringSSL's exported internal `BCM_mldsa65_sign_internal`
   (`src/det_sign.cpp`); protocol use is always hedged.
 * Prekeys: HPKE `DeriveKeyPair(ikm)`. Encapsulation:

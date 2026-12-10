@@ -1167,7 +1167,7 @@ theorem T9_first_contact_notice (hC : C.Correct) (rcv : State) (r : Bytes)
   checkRetirement_some.mpr ⟨_, parse_buildRevocation hC rcv.supports rcv.suite r
     (by simp [State.supports]), concernedBy_iff.mpr (Or.inr (Or.inr rfl)), nextStatus_revoke hst⟩
 
-/-- T9 (the fix of the first-contact notice; rule 2, third case). An honest
+/-- T9 (first-contact Retirement Notice; rule 2, third case). An honest
     node `snd` sends the Revocation of its own identity key in a Retirement
     Notice to a receiver that has not recorded it as retired: also to a
     receiver that has no peer record, no Fetch and no Bundle for it. The
@@ -1625,8 +1625,8 @@ theorem T9_node_status_is_join (N : Bytes) : ∀ (Ms : List (Nat × Bytes)) (s :
 /-- T9 (same messages, same status: nodes). Two nodes of the same suite that
     are concerned by `N`, start from the same status of `N` (for example
     active) and process valid Retirement messages whose claims for `N` are
-    the same as sets — in any order, any number of times, and whichever other
-    suites each node supports — end with the same status of `N`. -/
+    the same as sets (in any order, any number of times, and whichever other
+    suites each node supports), end with the same status of `N`. -/
 theorem T9_nodes_same_status (N : Bytes) (A B : State) (Ms Ms' : List (Nat × Bytes))
     (hX : A.suite = B.suite)
     (hA : ∀ x ∈ Ms, ∃ r, parseRetirement C (fun _ => true) A.suite x.2 = some r)
@@ -1815,9 +1815,9 @@ theorem T9_successor_collision_accepted {X : Suite} {b : RotationBody} {s' : Byt
 /-- T9 (every copy gives the same verification). Without collisions on
     `successor` fields, two Rotations that agree have the same `successor`,
     so a node reaches the same result on "the successor is verified" from any
-    copy of a Rotation that agrees with the one it accepted — which is what
-    the rule "MAY verify the successor later, from any copy of a Rotation that
-    agrees with the recorded status" relies on.
+    copy of a Rotation that agrees with the one it accepted. The
+    rule "MAY verify the successor later, from any copy of a Rotation that
+    agrees with the recorded status" relies on this.
     Hypothesis: `SuccessorHashInjective`. -/
 theorem T9_agreeing_rotations_same_verification (hH : SuccessorHashInjective C) {s : State}
     {M M' N : Bytes} {ns : Nat} {nn hh : Bytes}

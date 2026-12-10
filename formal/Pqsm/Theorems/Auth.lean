@@ -11,8 +11,8 @@ variable {C : Crypto} {rl : RateLimit} {now : Nat}
 
 /-- T6 (authentication). If a node accepts a message with sender `S`, then
     the EnvelopeHeader covered by the signature is the exact first 45 bytes of
-    the received message — Outer Header, `receiver` (= this node's NodeID),
-    `prekey_kind`, `prekey_id` — and, under unforgeability and NodeID-hash
+    the received message (Outer Header, `receiver` (= this node's NodeID),
+    `prekey_kind`, `prekey_id`), and, under unforgeability and NodeID-hash
     injectivity, the holder of the (unique) identity key whose hash is `S`
     signed `message_signed_data(EnvelopeHeader, enc, inner)`.
     Hypotheses: `Unforgeable` (signature), `NodeIdInjective` (uniqueness). -/

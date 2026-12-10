@@ -26,7 +26,7 @@ theorem T1_message_encode_decode (sup : Suite → Bool) (b : Bytes) (m : PqsmMes
   rw [← messageCodec_enc sup]; exact Codec.decodeFull_sound _ h
 
 /-- T1 corollary: at most one byte string decodes to a given message, and
-    decoding is a function — "exactly one valid parsing". -/
+    decoding is a function ("exactly one valid parsing"). -/
 theorem T1_message_injective (sup : Suite → Bool) (b b' : Bytes) (m : PqsmMessage)
     (h : decodeMessage sup b = some m) (h' : decodeMessage sup b' = some m) : b = b' :=
   (T1_message_encode_decode sup b m h).2.symm.trans (T1_message_encode_decode sup b' m h').2

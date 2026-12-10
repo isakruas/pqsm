@@ -2,8 +2,7 @@
   Documented limitations: consequences of the rules that the spec states and
   keeps by design. Each `Limit_…` theorem shows that the behaviour follows
   from the rules as modelled in `Node.lean`, `Relay.lean` and `Owner.lean`.
-  None of them is a defect: the spec text says so in each case (see the
-  README, "Documented limitations").
+  The spec states each of them.
 -/
 import Pqsm.Theorems.Exchange
 import Pqsm.Theorems.Transport
@@ -52,10 +51,9 @@ theorem Limit_cross_suite_successor_cannot_notify {sup : Suite → Bool} {X : Su
   cases e2
   exact hs (hm.symm.trans hX)
 
--- `Limit_retired_sender_cannot_announce` is gone: step 10 now accepts a
--- Retirement Notice from a retired sender that carries a Retirement message
--- for that sender. What holds now is `T9_retired_sender_announces` and
--- `T9_retired_sender_announces_only` (`Theorems/SuiteNode.lean`).
+-- A retired sender can still send a Retirement Notice that carries a
+-- Retirement message for itself (step 10): `T9_retired_sender_announces`
+-- and `T9_retired_sender_announces_only` in `Theorems/SuiteNode.lean`.
 
 /-! ## A retired identity cannot acknowledge -/
 

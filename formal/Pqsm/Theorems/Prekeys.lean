@@ -33,8 +33,8 @@ theorem validateBundle_some {C : Crypto} {now : Nat} {N : Bytes} {X : Suite} {M 
 
 /-- T8 (prekey authenticity). Under unforgeability, every prekey accepted by
     `validateBundle` for Node Identifier `N` (signed prekey and one-time prekey)
-    carries a `prekey_signed_data` — which includes the suite, `N`, the kind, the
-    id, `not_after` and the public key — that was signed by the holder of the
+    carries a `prekey_signed_data` (which includes the suite, `N`, the kind, the
+    id, `not_after` and the public key) that was signed by the holder of the
     identity key `ik` of the Bundle, and `ik` hashes to `N`.
     Hypothesis: `Unforgeable`. -/
 theorem T8_prekey_authenticity {C : Crypto} {signedBy : Suite → Bytes → Bytes → Prop}

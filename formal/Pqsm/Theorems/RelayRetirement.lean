@@ -804,8 +804,8 @@ theorem T9_relay_status_is_join (C : Crypto) (s : Suite) (N : Bytes) :
 /-- T9 (same messages, same status: relays). Two relays that support the suite
     `s`, whichever other suites each supports, that start from the same status
     of `N` (for example two empty relays) and receive byte strings among which
-    the valid Retirement messages for `N` have the same claims as sets — in
-    any order, any number of times — end with the same status of `N`. -/
+    the valid Retirement messages for `N` have the same claims as sets, in
+    any order, any number of times, end with the same status of `N`. -/
 theorem T9_relays_same_status (C : Crypto) (s : Suite) (N : Bytes) (P Q : Relay)
     (tr tr' : List (Nat × Bytes)) (hP : P.supported s = true) (hQ : Q.supported s = true)
     (h0 : (P.store s N).retStatus = (Q.store s N).retStatus)
@@ -818,9 +818,9 @@ theorem T9_relays_same_status (C : Crypto) (s : Suite) (N : Bytes) (P Q : Relay)
 /-- T9 (same messages, same status: a relay and a node). A relay that supports
     the suite of a node, and the node, if it is concerned by `N`, that start
     from the same status of `N` and process valid Retirement messages for `N`
-    with the same claims as sets — the relay among any byte strings, the node
+    with the same claims as sets (the relay among any byte strings, the node
     as messages of type 0x05 or 0x06, in any order, any number of times, and
-    whichever other suites each supports — end with the same status of `N`. -/
+    whichever other suites each supports), end with the same status of `N`. -/
 theorem T9_relay_node_same_status {C : Crypto} {rl : RateLimit} (N : Bytes) (R : Relay)
     (s : State) (tr Ms : List (Nat × Bytes)) (hR : R.supported s.suite = true)
     (hMs : ∀ x ∈ Ms, ∃ r, parseRetirement C (fun _ => true) s.suite x.2 = some r)

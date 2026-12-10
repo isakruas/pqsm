@@ -1,9 +1,10 @@
 /-
-  T5 for relays, relay lists and retrieval, the round-ten scenarios after
-  the round-eleven spec changes, and the witnesses of the round-eleven
-  findings: closed theorems on the toy instance (`Toy.crypto`,
-  which satisfies `Crypto.Correct`), proved by `decide` (evaluation by the
-  kernel, no compiled code).
+  T5 for relays, relay lists and retrieval ("Relays and Prekey
+  Distribution"), and delivery scenarios across relays, rate limits,
+  successors, withheld batches and one-time prekeys in transit: closed
+  theorems on the toy instance (`Toy.crypto`, which satisfies
+  `Crypto.Correct`), proved by `decide` (evaluation by the kernel, no
+  compiled code).
 -/
 import Pqsm.Theorems.ToySuite
 import Pqsm.Theorems.Retrieval
@@ -106,9 +107,9 @@ def retrievalCheck : List Bool :=
 theorem T5_retrieval_nonvacuous :
     retrievalCheck = [true, true, true, true, true, true, true, true, true] := by decide
 
-/-! ## The round-ten findings, after the round-eleven changes -/
+/-! ## Relay tables, relays in parallel, rate limits, successors -/
 
-/-- (A1) The sender `S` sends its new relay list `[a2]` with sequence 2 to
+/-- The sender `S` sends its new relay list `[a2]` with sequence 2 to
     key 1, and its old one `[a1]`, with sequence 1, to key 2; the second
     arrives later. Both are accepted (each key has its own peer record for
     `S`), and the relay table keeps the newer list with its sequence. -/
@@ -117,13 +118,12 @@ def staleCheck : Option (List RelayAddress × Option Nat) × Bool × Bool :=
   let x2 := x1.1.step crypto rl0 0 (.recv a1 (relayListTo 0 key2 pre2 [a1]))
   (x2.1.table S, x1.2.isSome, x2.2.isSome)
 
-/-- T5 for A1 (the scenario of the round-ten witness
-    `Defect_relay_table_regresses`): the relay table ends with the relay
+/-- T5 ("Relays of a Node"): the relay table ends with the relay
     list of sequence 2, although the Relay List of sequence 1 is accepted
     after it, by the other identity key. -/
 theorem T5_relay_table_keeps_newest : staleCheck = (some ([a2], some 2), true, true) := by decide
 
-/-- (B1) Two relays of key 1 each hold one message of the same sender: `m1`
+/-- Two relays of key 1 each hold one message of the same sender: `m1`
     (sequence 1) at relay A, `m2` (sequence 2) at relay B, as a sender does
     that uses another relay for its second message. The node retrieves at B
     first, then at A, and acknowledges both batches after processing them,
@@ -136,19 +136,18 @@ def reorderCheck : Nat × Nat × Option Nat × Option Nat × Nat :=
   let one := nodeBatch crypto rl0 0 a1 r0 [m1, m2] 0 2
   (b.2.1.length, a.2.1.length, b.2.2, a.2.2, one.2.1.length)
 
-/-- Limit (class b, round ten; kept as a limit in round eleven: "A node
-    SHOULD send all its messages to `N` through the same relay, and use
-    another relay of the list only when that relay does not answer: messages
-    to one recipient through two relays can be retrieved in another order
-    than they were sent, and the earlier one is then rejected"). Switching
-    relays loses `m1`; through one relay both are accepted
-    (`T14_one_relay_in_order`). -/
+/-- Limit ("Relays of a Node": "A node SHOULD send all its messages to `N`
+    through the same relay, and use another relay of the list only when
+    that relay does not answer: messages to one recipient through two
+    relays can be retrieved in another order than they were sent, and the
+    earlier one is then rejected"). Switching relays loses `m1`; through
+    one relay both are accepted (`T14_one_relay_in_order`). -/
 theorem Limit_relays_reorder_loss : reorderCheck = (1, 0, some 0, some 0, 2) := by decide
 
 /-- A rate limit exceeded before time 3 and not after. -/
 def rlEarly : RateLimit := fun _ t => decide (t < 3)
 
-/-- (B2) A message from a new sender, rejected at time 2 only because the
+/-- A message from a new sender, rejected at time 2 only because the
     limit on new peer records is exceeded: the node sends no Retrieval Ack,
     so the relay keeps it. Retrieved again at time 3, it is accepted and the
     batch acknowledged; the same batch once more, at time 4, is rejected as
@@ -160,8 +159,8 @@ def rateCheck : List Bool :=
   [x.2.1.length == 0, x.2.2 == none, y.2.1.length == 1, y.2.2 == some 0,
    z.2.1.length == 0, z.2.2 == some 0]
 
-/-- T5 for B2 (the scenario of the round-ten witness
-    `Defect_rate_limited_message_lost`). -/
+/-- T5 (step 11 and "Retrieving Stored Messages"): a message rejected
+    only because of the rate limit is retrieved again and accepted. -/
 theorem T5_rate_limited_retrieved_again :
     rateCheck = [true, true, true, true, true, true] := by decide
 
@@ -170,7 +169,7 @@ def succPk : Bytes := (crypto.sigKeyGen .s01 [8]).2
 def senderRot : Bytes := buildRotation crypto .s01 [1] ikS .s01 [8] succPk
 def succId : Bytes := nodeId crypto .s01 succPk
 
-/-- (B3) The node has the Contact of `S` with `[a1]` and a peer record for
+/-- The node has the Contact of `S` with `[a1]` and a peer record for
     `S` (key 1 accepted `m1`); it accepts the Rotation of `S`, whose
     successor is verified: the successor gets `[a1]` without a sequence, and
     a Fetch for it goes to `a1`. -/
@@ -180,11 +179,11 @@ def succCheck : Option (List RelayAddress × Option Nat) × Bool × Bool :=
   let x := r2.step crypto rl0 0 (.recv a1 senderRot)
   (x.1.table succId, x.2.isSome, isToRelay a1 (x.1.step crypto rl0 1 (.fetch succId a1)).2)
 
-/-- T5 for B3 (the scenario of the round-ten witness
-    `Defect_successor_not_fetchable`). -/
+/-- T5 ("Relays of a Node", successor of a rotated peer): the verified
+    successor inherits the relay list and a Fetch for it goes there. -/
 theorem T5_successor_fetchable : succCheck = (some ([a1], none), true, true) := by decide
 
-/-! ## The round-eleven findings, after the round-twelve changes -/
+/-! ## Withheld batches and one-time prekeys in transit -/
 
 /-- A second sender, unknown to the node. -/
 def other : State := { sender with ikPk := pad 32 [1, 3], ikSk := [12] }
@@ -193,8 +192,7 @@ def other : State := { sender with ikPk := pad 32 [1, 3], ikSk := [12] }
 def m3 : Bytes :=
   (buildSealed crypto other N1 preSigned.kind preSigned.prekeyId preSigned.pk 1 (contentFor 1) []).2
 
-/-- (D1, the scenario of the round-eleven witness
-    `Defect_skipped_ack_deletes_batch`.) Key 1 retrieves at time 2 and gets
+/-- Key 1 retrieves at time 2 and gets
     batch 0, `[m1]`; it rejects `m1` only because of the limit and sends no
     Retrieval Ack. `m3` from another sender arrives; the relay pushes
     nothing while batch 0 waits; a Retrieval Ack naming batch 1 (no batch of
@@ -216,12 +214,12 @@ def withheldCheck : List Bool :=
    x3.2.2.isNone, batchNo y2.2.2 == some 0, isBatch y2.2.2 == some 2, nb3.2.1.length == 2,
    nb3.2.2 == some 0]
 
-/-- T5 for D1. -/
+/-- T5 ("Retrieving Stored Messages"): a batch without Retrieval Ack is
+    kept and retrieved again. -/
 theorem T5_withheld_ack_keeps_batch :
     withheldCheck = [true, true, true, true, true, true, true, true, true] := by decide
 
-/-- (D2, the scenario of the round-eleven witness
-    `Defect_one_time_expires_in_transit`.) A message to the one-time prekey
+/-- A message to the one-time prekey
     of key 1 (`not_after` `T`), selected by the sender at `T - 1`, is
     accepted at `T` and at `T + 2 days - 1`, and rejected from `T + 2 days`
     on. -/
@@ -237,13 +235,12 @@ def otpGraceCheck : List Bool :=
    (r0.step crypto rl0 (T + twoDays - 1) (.recv a1 m)).2.isSome,
    (r0.step crypto rl0 (T + twoDays) (.recv a1 m)).2.isNone]
 
-/-- T5 for D2. -/
+/-- T5 ("Prekeys": the private key is kept two days after `not_after`). -/
 theorem T5_one_time_grace : otpGraceCheck = [true, true, true, true, true] := by decide
 
-/-! ## The round-twelve finding, after the round-thirteen changes -/
+/-! ## A withheld batch and a new connection -/
 
-/-- (E1, the scenario of the round-twelve witness
-    `Defect_withheld_then_pushed_lost`.) Batch 0 `[m1]` (sequence 1 of a new
+/-- Batch 0 `[m1]` (sequence 1 of a new
     sender) is rejected at time 2 only because of the limit; the node sends
     no Retrieval Ack and closes the connection. `m2` (sequence 2, same
     sender) arrives; while batch 0 waits, the relay pushes nothing on the
@@ -268,8 +265,10 @@ def closeCheck : List Bool :=
    (match y2.2.2 with | some (.batch msgs 0 2) => msgs == [m1, m2] | _ => false),
    nb2.2.1.length == 2, nb2.2.2 == some 0, mailOf y3.1 N1 == [], again.2.2.isNone]
 
-/-- T5 for E1 and C8 (the last component: a Retrieve Request on a connection
-    that retrieved is ignored). -/
+/-- T5 ("Retrieving Stored Messages"): no push while a batch waits or
+    after the connection is closed; the next connection gets every stored
+    message in order. The last component: a Retrieve Request on a
+    connection that retrieved is ignored. -/
 theorem T5_withheld_then_new_connection :
     closeCheck = [true, true, true, true, true, true, true, true, true] := by decide
 
