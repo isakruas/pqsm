@@ -1,0 +1,2460 @@
+<!DOCTYPE html>
+<html lang="en" class="Internet-Draft">
+<head>
+<meta charset="utf-8">
+<meta content="Common,Latin" name="scripts">
+<meta content="initial-scale=1.0" name="viewport">
+<title>PQSM: Post-Quantum Sealed Messaging</title>
+<meta content="Isak Ruas" name="author">
+<meta content="
+       This document specifies Post-Quantum Sealed Messaging (PQSM), an
+asynchronous message protocol for peer-to-peer networks in which nodes
+exchange messages through untrusted relays. Each PQSM message is
+self-contained: it is encrypted with hybrid post-quantum HPKE to a
+single-use prekey of the recipient, signed by the sender inside the
+encryption so that relays do not learn the sender, and protected against
+replay by a signed sequence number. PQSM provides forward secrecy per
+message, confidentiality against quantum-capable attackers who record
+traffic today, and optional post-quantum authentication, using only
+algorithms specified by the IETF and NIST. 
+    " name="description">
+<meta content="xml2rfc 3.35.0" name="generator">
+<meta content="peer-to-peer" name="keyword">
+<meta content="post-quantum" name="keyword">
+<meta content="forward secrecy" name="keyword">
+<meta content="HPKE" name="keyword">
+<meta content="draft-ruas-cfrg-pqsm-latest" name="ietf.draft">
+<!-- Generator version information:
+  xml2rfc 3.35.0
+    Python 3.14.10
+    ConfigArgParse 1.10.2
+    google-i18n-address 3.1.1
+    intervaltree 3.2.1
+    Jinja2 3.1.6
+    lxml 6.2.1
+    natsort 8.4.0
+    platformdirs 4.14.9
+    pycountry 24.6.1
+    PyYAML 6.0.4
+    requests 2.34.2
+    wcwidth 0.9.6
+-->
+<link href="draft-ruas-cfrg-pqsm.xml" rel="alternate" type="application/rfc+xml">
+<link href="#copyright" rel="license">
+<style type="text/css">@font-face {
+  font-family: 'Lora';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Italic'), local('Lora-Italic'), url('https://martinthomson.github.io/rfc-css/fonts/lora-italic-cyrillic-ext.woff2') format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C88, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Italic'), local('Lora-Italic'), url('https://martinthomson.github.io/rfc-css/fonts/lora-italic-cyrillic-ext.woff2') format('woff2');
+  unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Italic'), local('Lora-Italic'), url('https://martinthomson.github.io/rfc-css/fonts/lora-italic-vietnamese.woff2') format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Italic'), local('Lora-Italic'), url('https://martinthomson.github.io/rfc-css/fonts/lora-italic-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-024F, U+0259, U+1E00-1EFF, U+2020, U+20A0-20AB, U+20AD-20CF, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Italic'), local('Lora-Italic'), url('https://martinthomson.github.io/rfc-css/fonts/lora-italic-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Regular'), local('Lora-Regular'), url('https://martinthomson.github.io/rfc-css/fonts/lora-regular-cyrillic-ext.woff2') format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C88, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Regular'), local('Lora-Regular'), url('https://martinthomson.github.io/rfc-css/fonts/lora-regular-cyrillic.woff2') format('woff2');
+  unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Regular'), local('Lora-Regular'), url('https://martinthomson.github.io/rfc-css/fonts/lora-regular-vietnamese.woff2') format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Regular'), local('Lora-Regular'), url('https://martinthomson.github.io/rfc-css/fonts/lora-regular-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-024F, U+0259, U+1E00-1EFF, U+2020, U+20A0-20AB, U+20AD-20CF, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Lora Regular'), local('Lora-Regular'), url('https://martinthomson.github.io/rfc-css/fonts/lora-regular-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: local('Lora Bold'), local('Lora-Bold'), url('https://martinthomson.github.io/rfc-css/fonts/lora-bold-cyrillic-ext.woff2') format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C88, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: local('Lora Bold'), local('Lora-Bold'), url('https://martinthomson.github.io/rfc-css/fonts/lora-bold-cyrillic.woff2') format('woff2');
+  unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: local('Lora Bold'), local('Lora-Bold'), url('https://martinthomson.github.io/rfc-css/fonts/lora-bold-vietnamese.woff2') format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: local('Lora Bold'), local('Lora-Bold'), url('https://martinthomson.github.io/rfc-css/fonts/lora-bold-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-024F, U+0259, U+1E00-1EFF, U+2020, U+20A0-20AB, U+20AD-20CF, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: local('Lora Bold'), local('Lora-Bold'), url('https://martinthomson.github.io/rfc-css/fonts/lora-bold-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Lora';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: local('Lora SemiBold'), local('Lora-SemiBold'), url('https://martinthomson.github.io/rfc-css/fonts/lora-semibold-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Oxygen Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Oxygen Mono'), local('OxygenMono-Regular'), url('https://martinthomson.github.io/rfc-css/fonts/oxygenmono-regular-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Oxygen Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Oxygen Mono'), local('OxygenMono-Regular'), url('https://martinthomson.github.io/rfc-css/fonts/oxygenmono-regular-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: italic;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-italic-cyrillic-ext.woff2') format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: italic;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-italic-cyrillic.woff2') format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: italic;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-italic-greek.woff2') format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: italic;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-italic-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: italic;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-italic-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: normal;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-regular-cyrillic-ext.woff2') format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: normal;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-regular-cyrillic.woff2') format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: normal;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-regular-greek.woff2') format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: normal;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-regular-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  font-style: normal;
+  font-weight: 1 1000;
+  src: url('https://martinthomson.github.io/rfc-css/fonts/sofiasanssemicondensed-regular-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  color-scheme: light dark;
+  --background-color: #fff;
+  --text-color: #222;
+  --title-color: #191919;
+  --link-color: #2a6496;
+  --highlight-color: #f9f9f9;
+  --line-color: #eee;
+  --pilcrow-weak: #ddd;
+  --pilcrow-strong: #bbb;
+  --small-font-size: 14.5px;
+  --font-mono: 'Oxygen Mono', monospace;
+  --font-title: "Sofia Sans Semi Condensed", sans-serif;
+  scrollbar-color: #bbb #eee;
+}
+body {
+  max-width: 600px;
+  margin: 75px auto;
+  padding: 0 5px;
+  color: var(--text-color);
+  background-color: var(--background-color);
+  font: 16px/22px "Lora", serif;
+  scroll-behavior: smooth;
+}
+
+.ears {
+  display: none;
+}
+
+/* headings */
+section {
+  clear: both;
+}
+.section-number {
+  padding-right: 0.5em;
+}
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-title);
+  font-weight: 680;
+  margin: 0.8em 0 0.3em;
+  font-size-adjust: 0.5;
+  color: var(--title-color);
+}
+h1 {
+  &#title {
+    font-size: 32px;
+    line-height: 40px;
+    clear: both;
+    margin: 1.5em 0 0.2em;
+  }
+  &#rfcnum {
+    margin: 1.5em 0 0.2em;
+    & + h1#title {
+      margin: 0.2em 0;
+    }
+  }
+}
+
+h1, h2, h3 {
+  font-size: 22px;
+  line-height: 27px;
+}
+h4, h5, h6 {
+  font-size: 20px;
+  line-height: 24px;
+}
+
+/* general structure */
+.author {
+  padding-bottom: 0.3em;
+  vertical-align: top;
+}
+#abstract+p {
+  font-size: 18px;
+  line-height: 24px;
+  & code, & samp, & tt {
+    font-size: 16px;
+    line-height: 0;
+  }
+}
+
+p {
+  padding: 0;
+  margin: 0.5em 0;
+  text-align: left;
+}
+div {
+  margin: 0;
+}
+.alignRight {
+  margin: 1em 0;
+  &.art-text {
+    background-color: var(--highlight-color);
+    border: 1px solid var(--line-color);
+    border-radius: 3px;
+    padding: 0.5em 1em 0;
+    margin-bottom: 0.5em;
+    & pre {
+      padding: 0;
+      width: auto;
+    }
+  }
+  & > *:first-child {
+    border: none;
+    margin: 0;
+    float: right;
+    clear: both;
+  }
+  & > *:nth-child(2) {
+    clear: both;
+    display: block;
+    border: none;
+  }
+}
+svg {
+  display: block;
+  /* font-family isn't space-separated, but =~ will have to do */
+  &[font-family~="monospace" i], & [font-family~="monospace" i] {
+    font-family: var(--font-mono);
+  }
+}
+.alignCenter {
+  margin: 1em 0;
+  &.art-text {
+    background-color: var(--highlight-color);
+    border: 1px solid var(--line-color);
+    border-radius: 3px;
+    padding: 0.5em 1em 0;
+    margin-bottom: 0.5em;
+    & pre {
+      padding: 0;
+      width: auto;
+    }
+  }
+  & > *:first-child {
+    border: none;
+    /* this isn't optimal, but it's an existence proof.  PrinceXML doesn't
+       support flexbox yet.
+    */
+    display: table;
+    margin: 0 auto;
+  }
+}
+
+/* lists */
+ol, ul {
+  padding: 0;
+  margin: 0 0 0.5em 2em;
+  & :is(ol, ul) {
+    margin-left: 1em;
+  }
+}
+li {
+  margin: 0 0 0.25em 0;
+}
+ul.empty, .ulEmpty {
+  list-style-type: none;
+  & li {
+    margin-top: 0.5em;
+  }
+}
+:is(ul, ol).compact, .ulCompact, .olCompact {
+  margin: 0 0 0 2em;
+  & li {
+    margin: 0;
+    & :first-child { margin-top: 0; }
+    & :last-child { margin-bottom: 0; }
+  }
+}
+
+/* definition lists */
+dl {
+  clear: left;
+  --indent: 3ch;
+  /* --indent: attr(indent ch); not supported in any browser, but we can dream */
+  &.olPercent {
+    --indent: 5ch;
+    & > dt {
+      min-width: calc(var(--indent) - 2ch);
+      float: none;
+    }
+  }
+
+  dl > dd > & {
+    margin-top: 0.5em;
+    margin-bottom: 0;
+  }
+
+  &:not(.dlNewline) > dt {
+    float: left;
+    margin-right: 2ch;
+    min-width: 8ch;
+  }
+  & > dd {
+    margin-bottom: .8em;
+    margin-left: var(--indent) !important; /* stupid element overrides */
+    min-height: 2ex;
+  }
+}
+:is(dl.compact, .dlCompact) > dd {
+  margin-bottom: 0;
+  & > :is(:first-child, .break:first-child + *) {
+    margin-top: 0;
+  }
+  & > :is(:last-child) {
+    margin-bottom: 0;
+  }
+}
+:is(dd, span).break {
+  display: none;
+}
+
+/* links */
+a {
+  text-decoration: none;
+  &[href] {
+    color: var(--link-color);
+    &:hover { text-decoration: underline; }
+    &.selfRef {
+      color: var(--text-color);
+      &:hover {
+        text-decoration: none;
+        background-color: var(--highlight-color);
+      }
+    }
+  }
+}
+.iref + a[href].internal {
+  color: var(--text-color);
+}
+a.xref:is(.cite, .auto), :is(#status-of-memo, #copyright) a {
+  white-space: nowrap;
+}
+
+/* Figures */
+tt, code, pre {
+  background-color: var(--highlight-color);
+  font: 14px/22px var(--font-mono);
+}
+tt, code {
+  /* changing the font for inline elements leads to different ascender
+     and descender heights; as we want to retain baseline alignment,
+     remove leading to avoid altering the final height of lines
+     note: this fails if these blocks take an entire line,
+     a different solution would be great */
+  line-height: 0;
+}
+:is(h1, h2, h3, h4, h5, h6) :is(tt, code) {
+  font-size: 84%;
+}
+pre {
+  border: 1px solid var(--line-color);
+  font-size: 13.5px;
+  line-height: 16px;
+  letter-spacing: -0.2px;
+  margin: 5px;
+  padding: 5px;
+}
+img {
+  max-width: 100%;
+}
+figure {
+  margin: 0.5em 0;
+  padding: 0;
+  & blockquote {
+    margin: 0.8em 0.4em 0.4em;
+  }
+}
+figcaption, caption {
+  font-style: italic;
+  margin: 0.5em 1.5em;
+  text-align: left;
+  caption-side: bottom;
+}
+@media screen {
+  /* Auto-collapse boilerplate. */
+  :is(#status-of-memo, #copyright) {
+    & p {
+      margin: -2px 0;
+      max-height: 0;
+      transition: max-height 2s ease, margin 0.5s ease 0.5s;
+      overflow: hidden;
+    }
+    &:hover p,
+    & h2:target ~ p {
+      margin: 0.5em 0;
+      max-height: 500px;
+      overflow: auto;
+    }
+  }
+  pre, svg {
+    display: inline-block;
+    /* In the horizontal direction, sometimes people make over-sized figures.
+       Scrollbars for those is therefore necessary: auto adds them as necessary..
+       In the vertical direction, the line-height can combine with the font
+       asender/descender height to produce scrollbars: hidden avoids that. */
+    overflow: auto hidden;
+  }
+  pre {
+    max-width: 100%;
+    width: calc(100% - 22px - 1em);
+  }
+  svg {
+    max-width: calc(100% - 22px - 1em);
+  }
+  figure pre {
+    display: block;
+    width: calc(100% - 25px);
+  }
+  :is(pre, svg) + .pilcrow {
+    display: inline-block;
+    vertical-align: text-bottom;
+    padding-bottom: 8px;
+  }
+}
+
+/* aside, blockquote */
+aside, blockquote {
+  margin-left: 0;
+  padding: 0 2em;
+  font-style: italic;
+}
+blockquote {
+  margin: 1em 0;
+  border-left: 2px var(--pilcrow-strong) solid;
+}
+cite {
+  display: block;
+  text-align: right;
+  font-style: italic;
+}
+
+/* tables */
+table {
+  width: auto;
+  max-width: 100%;
+  margin: 0 0 1em;
+  border-collapse: collapse;
+  &.right { margin-left: auto; }
+  &.center { margin-left: auto; margin-right: auto; }
+  &.left { margin-right: auto; }
+  & .text-left { text-align: left; }
+  & .text-center { text-align: center; }
+  & .text-right { text-align: right; }
+  & caption {
+    margin: 0;
+    padding: 3px 0 3px 1em;
+  }
+  & p { margin: 0; }
+}
+
+thead, tbody {
+  border: 1px solid var(--line-color);
+}
+th, td {
+  text-align: left;
+  vertical-align: top;
+  padding: 5px 10px;
+}
+th {
+  background-color: var(--line-color);
+}
+:is(tr:nth-child(2n), thead+tbody > tr:nth-child(2n+1)) > td {
+  background-color: var(--background-color);
+}
+:is(tr:nth-child(2n+1), thead+tbody > tr:nth-child(2n)) > td {
+  background-color: var(--highlight-color);
+}
+
+/* pilcrow */
+a.pilcrow {
+  margin-left: 3px;
+  opacity: 0.2;
+  user-select: none;
+  &[href] {
+    color: var(--pilcrow-weak);
+    &:hover { text-decoration: none; }
+  }
+  @media not print {
+    :hover > &, &:focus {
+      opacity: 1;
+    }
+    &[href]:hover {
+      color: var(--pilcrow-strong);
+      background-color: transparent;
+    }
+  }
+  @media print {
+    display: none;
+  }
+}
+
+/* misc */
+hr {
+  border: 0;
+  border-top: 1px solid var(--line-color);
+}
+.bcp14 {
+  font-variant: small-caps;
+  font-weight: 600;
+  font-size: var(--small-font-size);
+}
+.role {
+  font-variant: all-small-caps;
+}
+sub, sup {
+  line-height: 1;
+  font-size: 80%;
+}
+
+/* info block */
+#identifiers {
+  margin: 0;
+  font-size: var(--small-font-size);
+  line-height: 18px;
+  --identifier-width: 15ch;
+  & dt {
+    width: var(--identifier-width);
+    min-width: var(--identifier-width);
+    clear: left;
+    float: left;
+    text-align: right;
+    margin-right: 1ch;
+  }
+  & dd {
+    margin: 0;
+    margin-left: calc(1em + var(--identifier-width)) !important;
+    min-width: 5em;
+  }
+  & .authors {
+    & .author {
+      display: inline-block;
+      margin-right: 1.5em;
+    }
+    & .org {
+      font-style: italic;
+    }
+  }
+}
+
+/* The prepared/rendered info at the very bottom of the page */
+.docInfo {
+  color: #999;
+  font-size: 0.9em;
+  font-style: italic;
+  margin-top: 2em;
+  & .prepared {
+    float: right;
+  }
+}
+
+/* table of contents */
+#toc {
+  padding: 0.75em 0 2em 0;
+  margin-bottom: 1em;
+
+  & nav {
+    & ul {
+      margin: 0 0.5em 0 0;
+      padding: 0;
+      list-style: none;
+    }
+    & li {
+      line-height: 1.3em;
+      margin: 2px 0;
+      padding-left: 1.2em;
+      text-indent: -1.2em;
+    }
+  }
+  & a.xref {
+    white-space: normal;
+  }
+}
+
+.references {
+  & > dt {
+    text-align: right;
+    font-weight: bold;
+    min-width: 10ch;
+    margin-right: 1.5ch;
+    &:target::before {
+      content: "⇒";
+      margin: 0 10px 0 -25px;
+    }
+  }
+  & > dd {
+    margin-left: 12ch !important;
+    overflow: visible;
+    & .refInstance {
+      margin-bottom: 0.8em;
+    }
+    & .ascii {
+      margin-bottom: 0.25em;
+    }
+  }
+}
+
+#rfc\.index\.index + ul {
+  margin-left: 0;
+}
+
+/* authors */
+address.vcard {
+  font-style: normal;
+  max-width: 20em;
+  margin: 1em auto 1em 0;
+
+  & .nameRole {
+    font-weight: 700;
+    margin-left: 0;
+  }
+  & .label {
+    margin: 0.5em 0;
+  }
+  & .type {
+    display: none;
+  }
+  & .alternative-contact {
+    margin: 0.5em 0 0.25em 0;
+  }
+  & .non-ascii {
+    margin: 0 0 0 2em;
+  }
+  & div.left {
+    text-align: left;
+  }
+  & div.right {
+    text-align: right;
+  }
+}
+
+hr.addr {
+  border-top: 1px dashed;
+  margin: 0;
+  color: #ddd;
+  max-width: calc(100% - 16px);
+}
+@media (min-width: 500px) {
+  #authors-addresses {
+    & > section {
+      column-count: 2;
+      column-gap: 20px;
+    }
+    & > section > h2 {
+      column-span: all;
+    }
+    /* hack for break-inside: avoid-column */
+    & address {
+      display: inline-block;
+      break-inside: avoid-column;
+    }
+  }
+}
+
+/* Comments */
+.rfcEditorRemove {
+  & p:first-of-type {
+    font-style: italic;
+  }
+}
+.cref {
+  background-color: rgba(249, 232, 105, 0.3);
+  padding: 2px 4px;
+}
+.crefSource {
+  font-style: italic;
+}
+
+@media screen {
+  #toc {
+    & nav {
+      font-family: var(--font-title);
+      font-weight: 360;
+      & > ul { margin-bottom: 2em; }
+      & ul {
+        margin: 0 0 0 4px;
+        & :is(p, li) {
+          margin: 2px 0;
+        }
+      }
+    }
+    & a.toplink {
+      float: right;
+    }
+  }
+}
+@media not screen {
+  #toc a.toplink {
+    display: none;
+  }
+}
+
+
+/* TOC layout for smaller screens */
+@media screen and (max-width: 929px) {
+  #toc {
+    position: fixed;
+    z-index: 2;
+    top: 0;
+    right: 0;
+    padding: 1px 0 0 0;
+    margin: 0;
+    border-bottom: 1px solid #ccc;
+    opacity: 0.6;
+    & h2 {
+      margin: 0;
+      padding: 2px 0 2px 6px;
+      padding-right: 1em;
+      font-size: 18px;
+      line-height: 24px;
+      min-width: 190px;
+      text-align: right;
+      background-color: #444;
+      color: white;
+      cursor: pointer;
+      &::before { /* css hamburger */
+        float: right;
+        position: relative;
+        width: 1em;
+        height: 1px;
+        left: -164px;
+        margin: 8px 0 0 0;
+        background: white none repeat scroll 0 0;
+        box-shadow: 0 4px 0 0 white, 0 8px 0 0 white;
+        content: "";
+      }
+    }
+    & nav {
+      display: none;
+      background-color: var(--background-color);
+      padding: 0.5em 1em 1em;
+      overflow: auto;
+      overscroll-behavior: contain;
+      height: calc(100vh - 48px);
+      border-left: 1px solid #ddd;
+    }
+    &.active {
+      opacity: 1;
+      & nav { display: block; }
+    }
+    /* Make the collapsed ToC header render white on gray also when it's a link */
+    & h2 a,
+    & h2 a:is(:link, :focus, :hover),
+    & a.toplink,
+    & a.toplink:hover {
+      color: white;
+      background-color: #444;
+      text-decoration: none;
+    }
+    & a.toplink {
+      margin: 2px 0.5em 0;
+    }
+  }
+}
+
+/* TOC layout for wide screens */
+@media screen and (min-width: 930px) {
+  body {
+    padding-right: 360px;
+    padding-right: calc(min(180px + 20%, 500px));
+  }
+  #toc {
+    position: fixed;
+    bottom: 0;
+    right: 0;
+    right: calc(50vw - 480px);
+    width: 312px;
+    margin: 0;
+    padding: 0;
+    z-index: 1;
+    & h2 {
+      margin: 0;
+      padding: 0.25em 1em 1em 0;
+    }
+    & nav {
+      display: block;
+      height: calc(90vh - 84px);
+      bottom: 0;
+      padding: 0.5em 0 2em;
+      overflow: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+    }
+    & a.toplink {
+      margin: 8px 0.5em 0;
+    }
+  }
+  img { /* future proofing */
+    max-width: 100%;
+    height: auto;
+  }
+}
+
+/* pagination */
+@media print {
+  body {
+    width: 100%;
+  }
+  p {
+    orphans: 3;
+    widows: 3;
+  }
+  #n-copyright-notice {
+    border-bottom: none;
+  }
+  #toc {
+    page-break-before: always;
+    border-top: none;
+    padding-top: 0;
+  }
+  #n-introduction {
+    page-break-before: always;
+  }
+  figure, pre, .vcard {
+    page-break-inside: avoid;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    page-break-after: avoid;
+  }
+  :is(h2, h3, h4, h5, h6)+*, dd {
+    page-break-before: avoid;
+  }
+  pre {
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    font-size: 10pt;
+  }
+  table {
+    border: 1px solid #ddd;
+  }
+  td {
+    border-top: 1px solid #ddd;
+  }
+}
+
+@page :first {
+  padding-top: 0;
+  @top-left {
+    content: normal;
+    border: none;
+  }
+  @top-center {
+    content: normal;
+    border: none;
+  }
+  @top-right {
+    content: normal;
+    border: none;
+  }
+}
+
+@page {
+  size: A4;
+  margin-bottom: 45mm;
+  padding-top: 20px;
+}
+
+/* Dark mode. */
+@media (prefers-color-scheme: dark) {
+:root {
+  --background-color: #121212;
+  --text-color: #f0f0f0;
+  --title-color: #fff;
+  --link-color: #4da4f0;
+  --highlight-color: #282828;
+  --line-color: #444;
+  --pilcrow-weak: #444;
+  --pilcrow-strong: #666;
+  scrollbar-color: #777 #333;
+}
+}
+
+/* SVG Trick: a prefix match works because only black and white are allowed */
+svg {
+  & :is([stroke="black"], [stroke^="#000"]) {
+    stroke: var(--text-color);
+  }
+  & :is([stroke="white"], [stroke^="#fff"]) {
+    stroke: var(--background-color);
+  }
+  & :is([fill="black"], [fill^="#000"], :not([fill], [fill] *)) {
+    fill: var(--text-color);
+  }
+  & :is([fill="white"], [fill^="#fff"]) {
+    fill: var(--background-color);
+  }
+}
+</style>
+
+</head>
+<body class="xml2rfc">
+<table class="ears">
+<thead><tr>
+<td class="left">Internet-Draft</td>
+<td class="center">PQSM</td>
+<td class="right">December 2026</td>
+</tr></thead>
+<tfoot><tr>
+<td class="left">Ruas</td>
+<td class="center">Expires 13 June 2027</td>
+<td class="right">[Page]</td>
+</tr></tfoot>
+</table>
+<div id="external-metadata" class="document-information"></div>
+<div id="internal-metadata" class="document-information">
+<dl id="identifiers">
+<dt class="label-workgroup">Workgroup:</dt>
+<dd class="workgroup">Crypto Forum</dd>
+<dt class="label-internet-draft">Internet-Draft:</dt>
+<dd class="internet-draft">draft-ruas-cfrg-pqsm-latest</dd>
+<dt class="label-published">Published:</dt>
+<dd class="published">
+<time datetime="2026-12-10" class="published">10 December 2026</time>
+    </dd>
+<dt class="label-intended-status">Intended Status:</dt>
+<dd class="intended-status">Informational</dd>
+<dt class="label-expires">Expires:</dt>
+<dd class="expires"><time datetime="2027-06-13">13 June 2027</time></dd>
+<dt class="label-authors">Author:</dt>
+<dd class="authors">
+<div class="author">
+      <div class="author-name">I. Ruas</div>
+<div class="org">Nrolabs</div>
+</div>
+</dd>
+</dl>
+</div>
+<h1 id="title">PQSM: Post-Quantum Sealed Messaging</h1>
+<section id="section-abstract">
+      <h2 id="abstract"><a href="#abstract" class="selfRef">Abstract</a></h2>
+<p id="section-abstract-1">This document specifies Post-Quantum Sealed Messaging (PQSM), an
+asynchronous message protocol for peer-to-peer networks in which nodes
+exchange messages through untrusted relays. Each PQSM message is
+self-contained: it is encrypted with hybrid post-quantum HPKE to a
+single-use prekey of the recipient, signed by the sender inside the
+encryption so that relays do not learn the sender, and protected against
+replay by a signed sequence number. PQSM provides forward secrecy per
+message, confidentiality against quantum-capable attackers who record
+traffic today, and optional post-quantum authentication, using only
+algorithms specified by the IETF and NIST.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
+</section>
+<section class="note rfcEditorRemove" id="section-note.1">
+      <h2 id="name-about-this-document">
+<a href="#name-about-this-document" class="section-name selfRef">About This Document</a>
+      </h2>
+<p id="section-note.1-1">This note is to be removed before publishing as an RFC.<a href="#section-note.1-1" class="pilcrow">¶</a></p>
+<p id="section-note.1-2">
+        The latest revision of this draft can be found at <span><a href="https://isakruas.github.io/pqsm/draft-ruas-cfrg-pqsm.html">https://isakruas.github.io/pqsm/draft-ruas-cfrg-pqsm.html</a></span>.
+        Status information for this document may be found at <span><a href="https://datatracker.ietf.org/doc/draft-ruas-cfrg-pqsm/">https://datatracker.ietf.org/doc/draft-ruas-cfrg-pqsm/</a></span>.<a href="#section-note.1-2" class="pilcrow">¶</a></p>
+<p id="section-note.1-3">
+        Discussion of this document takes place on the
+        Crypto Forum Research Group mailing list (<span><a href="mailto:cfrg@ietf.org">mailto:cfrg@ietf.org</a></span>),
+        which is archived at <span><a href="https://mailarchive.ietf.org/arch/browse/cfrg">https://mailarchive.ietf.org/arch/browse/cfrg</a></span>.
+        Subscribe at <span><a href="https://www.ietf.org/mailman/listinfo/cfrg/">https://www.ietf.org/mailman/listinfo/cfrg/</a></span>.<a href="#section-note.1-3" class="pilcrow">¶</a></p>
+<p id="section-note.1-4">Source for this draft and an issue tracker can be found at
+        <span><a href="https://github.com/isakruas/pqsm">https://github.com/isakruas/pqsm</a></span>.<a href="#section-note.1-4" class="pilcrow">¶</a></p>
+</section>
+<div id="status-of-memo">
+<section id="section-boilerplate.1">
+        <h2 id="name-status-of-this-memo">
+<a href="#name-status-of-this-memo" class="section-name selfRef">Status of This Memo</a>
+        </h2>
+<p id="section-boilerplate.1-1">
+        This Internet-Draft is submitted in full conformance with the
+        provisions of BCP 78 and BCP 79.<a href="#section-boilerplate.1-1" class="pilcrow">¶</a></p>
+<p id="section-boilerplate.1-2">
+        Internet-Drafts are working documents of the Internet Engineering Task
+        Force (IETF). Note that other groups may also distribute working
+        documents as Internet-Drafts. The list of current Internet-Drafts is
+        at <span><a href="https://datatracker.ietf.org/drafts/current/">https://datatracker.ietf.org/drafts/current/</a></span>.<a href="#section-boilerplate.1-2" class="pilcrow">¶</a></p>
+<p id="section-boilerplate.1-3">
+        Internet-Drafts are draft documents valid for a maximum of six months
+        and may be updated, replaced, or obsoleted by other documents at any
+        time. It is inappropriate to use Internet-Drafts as reference
+        material or to cite them other than as "work in progress."<a href="#section-boilerplate.1-3" class="pilcrow">¶</a></p>
+<p id="section-boilerplate.1-4">
+        This Internet-Draft will expire on 13 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="copyright">
+<section id="section-boilerplate.2">
+        <h2 id="name-copyright-notice">
+<a href="#name-copyright-notice" class="section-name selfRef">Copyright Notice</a>
+        </h2>
+<p id="section-boilerplate.2-1">
+            Copyright (c) 2026 IETF Trust and the persons identified as the
+            document authors. All rights reserved.<a href="#section-boilerplate.2-1" class="pilcrow">¶</a></p>
+<p id="section-boilerplate.2-2">
+            This document is subject to BCP 78 and the IETF Trust's Legal
+            Provisions Relating to IETF Documents
+            (<span><a href="https://trustee.ietf.org/license-info">https://trustee.ietf.org/license-info</a></span>) in effect on the date of
+            publication of this document. Please review these documents
+            carefully, as they describe your rights and restrictions with
+            respect to this document.<a href="#section-boilerplate.2-2" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="toc">
+<section id="section-toc.1">
+        <a href="#" onclick="scroll(0,0)" class="toplink">▲</a><h2 id="name-table-of-contents">
+<a href="#name-table-of-contents" class="section-name selfRef">Table of Contents</a>
+        </h2>
+<nav class="toc"><ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.1">
+            <p id="section-toc.1-1.1.1" class="keepWithNext"><a href="#section-1" class="auto internal xref">1</a>.  <a href="#name-introduction" class="internal xref">Introduction</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.2">
+            <p id="section-toc.1-1.2.1" class="keepWithNext"><a href="#section-2" class="auto internal xref">2</a>.  <a href="#name-conventions-and-definitions" class="internal xref">Conventions and Definitions</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.3">
+            <p id="section-toc.1-1.3.1" class="keepWithNext"><a href="#section-3" class="auto internal xref">3</a>.  <a href="#name-overview" class="internal xref">Overview</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4">
+            <p id="section-toc.1-1.4.1"><a href="#section-4" class="auto internal xref">4</a>.  <a href="#name-cipher-suites" class="internal xref">Cipher Suites</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5">
+            <p id="section-toc.1-1.5.1"><a href="#section-5" class="auto internal xref">5</a>.  <a href="#name-signatures" class="internal xref">Signatures</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6">
+            <p id="section-toc.1-1.6.1"><a href="#section-6" class="auto internal xref">6</a>.  <a href="#name-node-identifiers" class="internal xref">Node Identifiers</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.7">
+            <p id="section-toc.1-1.7.1"><a href="#section-7" class="auto internal xref">7</a>.  <a href="#name-prekeys" class="internal xref">Prekeys</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.7.2.1">
+                <p id="section-toc.1-1.7.2.1.1"><a href="#section-7.1" class="auto internal xref">7.1</a>.  <a href="#name-prekey-records" class="internal xref">Prekey Records</a></p>
+</li>
+            </ul>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8">
+            <p id="section-toc.1-1.8.1"><a href="#section-8" class="auto internal xref">8</a>.  <a href="#name-message-format" class="internal xref">Message Format</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8.2.1">
+                <p id="section-toc.1-1.8.2.1.1"><a href="#section-8.1" class="auto internal xref">8.1</a>.  <a href="#name-outer-header" class="internal xref">Outer Header</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8.2.2">
+                <p id="section-toc.1-1.8.2.2.1"><a href="#section-8.2" class="auto internal xref">8.2</a>.  <a href="#name-sealed-message-0x01" class="internal xref">Sealed Message (0x01)</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8.2.3">
+                <p id="section-toc.1-1.8.2.3.1"><a href="#section-8.3" class="auto internal xref">8.3</a>.  <a href="#name-inner-message" class="internal xref">Inner Message</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8.2.4">
+                <p id="section-toc.1-1.8.2.4.1"><a href="#section-8.4" class="auto internal xref">8.4</a>.  <a href="#name-publish-0x02" class="internal xref">Publish (0x02)</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8.2.5">
+                <p id="section-toc.1-1.8.2.5.1"><a href="#section-8.5" class="auto internal xref">8.5</a>.  <a href="#name-fetch-0x03" class="internal xref">Fetch (0x03)</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8.2.6">
+                <p id="section-toc.1-1.8.2.6.1"><a href="#section-8.6" class="auto internal xref">8.6</a>.  <a href="#name-bundle-0x04" class="internal xref">Bundle (0x04)</a></p>
+</li>
+            </ul>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.9">
+            <p id="section-toc.1-1.9.1"><a href="#section-9" class="auto internal xref">9</a>.  <a href="#name-encryption" class="internal xref">Encryption</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.10">
+            <p id="section-toc.1-1.10.1"><a href="#section-10" class="auto internal xref">10</a>. <a href="#name-sequence-numbers" class="internal xref">Sequence Numbers</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.11">
+            <p id="section-toc.1-1.11.1"><a href="#section-11" class="auto internal xref">11</a>. <a href="#name-node-state" class="internal xref">Node State</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12">
+            <p id="section-toc.1-1.12.1"><a href="#section-12" class="auto internal xref">12</a>. <a href="#name-receiving-a-sealed-message" class="internal xref">Receiving a Sealed Message</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13">
+            <p id="section-toc.1-1.13.1"><a href="#section-13" class="auto internal xref">13</a>. <a href="#name-relays-and-prekey-distribut" class="internal xref">Relays and Prekey Distribution</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13.2.1">
+                <p id="section-toc.1-1.13.2.1.1"><a href="#section-13.1" class="auto internal xref">13.1</a>.  <a href="#name-relay-behavior" class="internal xref">Relay Behavior</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13.2.2">
+                <p id="section-toc.1-1.13.2.2.1"><a href="#section-13.2" class="auto internal xref">13.2</a>.  <a href="#name-processing-a-bundle" class="internal xref">Processing a Bundle</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13.2.3">
+                <p id="section-toc.1-1.13.2.3.1"><a href="#section-13.3" class="auto internal xref">13.3</a>.  <a href="#name-sending-a-sealed-message" class="internal xref">Sending a Sealed Message</a></p>
+</li>
+            </ul>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.14">
+            <p id="section-toc.1-1.14.1"><a href="#section-14" class="auto internal xref">14</a>. <a href="#name-message-exchanges" class="internal xref">Message Exchanges</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.15">
+            <p id="section-toc.1-1.15.1"><a href="#section-15" class="auto internal xref">15</a>. <a href="#name-transport" class="internal xref">Transport</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.16">
+            <p id="section-toc.1-1.16.1"><a href="#section-16" class="auto internal xref">16</a>. <a href="#name-security-considerations" class="internal xref">Security Considerations</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.17">
+            <p id="section-toc.1-1.17.1"><a href="#section-17" class="auto internal xref">17</a>. <a href="#name-iana-considerations" class="internal xref">IANA Considerations</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.18">
+            <p id="section-toc.1-1.18.1"><a href="#section-18" class="auto internal xref">18</a>. <a href="#name-references" class="internal xref">References</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.18.2.1">
+                <p id="section-toc.1-1.18.2.1.1"><a href="#section-18.1" class="auto internal xref">18.1</a>.  <a href="#name-normative-references" class="internal xref">Normative References</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.18.2.2">
+                <p id="section-toc.1-1.18.2.2.1"><a href="#section-18.2" class="auto internal xref">18.2</a>.  <a href="#name-informative-references" class="internal xref">Informative References</a></p>
+</li>
+            </ul>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.19">
+            <p id="section-toc.1-1.19.1"><a href="#appendix-A" class="auto internal xref"></a><a href="#name-acknowledgments" class="internal xref">Acknowledgments</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.20">
+            <p id="section-toc.1-1.20.1"><a href="#appendix-B" class="auto internal xref"></a><a href="#name-authors-address" class="internal xref">Author's Address</a></p>
+</li>
+        </ul>
+</nav>
+</section>
+</div>
+<div id="introduction">
+<section id="section-1">
+      <h2 id="name-introduction">
+<a href="#section-1" class="section-number selfRef">1. </a><a href="#name-introduction" class="section-name selfRef">Introduction</a>
+      </h2>
+<p id="section-1-1">Many peer-to-peer systems move messages between nodes that are not
+online at the same time, through relays operated by third parties.
+Such systems need confidentiality and authentication that do not depend
+on the relays, and they increasingly need protection against attackers
+who record traffic today in order to decrypt it with a quantum computer
+later.<a href="#section-1-1" class="pilcrow">¶</a></p>
+<p id="section-1-2">PQSM addresses this setting with self-contained messages: no session is
+established, and each message can be decrypted and authenticated on its
+own. PQSM combines the following existing techniques:<a href="#section-1-2" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-1-3.1">
+          <p id="section-1-3.1.1">Hybrid post-quantum key encapsulation, through the HPKE KEMs of
+<span>[<a href="#I-D.ietf-hpke-pq" class="cite xref">I-D.ietf-hpke-pq</a>]</span>, which remain secure as long as either the
+post-quantum or the traditional component is secure.<a href="#section-1-3.1.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-1-3.2">
+          <p id="section-1-3.2.1">Signed one-time prekeys, as in <span>[<a href="#PQXDH" class="cite xref">PQXDH</a>]</span>: each message is encrypted
+to a key pair that the recipient deletes after use, which gives
+forward secrecy per message without requiring the recipient to be
+online.<a href="#section-1-3.2.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-1-3.3">
+          <p id="section-1-3.3.1">Sealed sender: the sender's identity and signature are inside the
+encrypted part, so relays only learn the recipient.<a href="#section-1-3.3.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-1-3.4">
+          <p id="section-1-3.4.1">Ed25519 <span>[<a href="#RFC8032" class="cite xref">RFC8032</a>]</span> signatures, optionally combined with ML-DSA
+<span>[<a href="#FIPS204" class="cite xref">FIPS204</a>]</span> for post-quantum authentication.<a href="#section-1-3.4.1" class="pilcrow">¶</a></p>
+</li>
+      </ul>
+<p id="section-1-4">PQSM does not define any new cryptographic primitive. Unlike
+session-based protocols such as MLS <span>[<a href="#RFC9420" class="cite xref">RFC9420</a>]</span>, it keeps no state
+shared between sender and recipient other than a sequence number, and
+therefore does not provide post-compromise security
+(<a href="#security" class="auto internal xref">Section 16</a>).<a href="#section-1-4" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="conventions-and-definitions">
+<section id="section-2">
+      <h2 id="name-conventions-and-definitions">
+<a href="#section-2" class="section-number selfRef">2. </a><a href="#name-conventions-and-definitions" class="section-name selfRef">Conventions and Definitions</a>
+      </h2>
+<p id="section-2-1">The key words "<span class="bcp14">MUST</span>", "<span class="bcp14">MUST NOT</span>", "<span class="bcp14">REQUIRED</span>", "<span class="bcp14">SHALL</span>", "<span class="bcp14">SHALL NOT</span>", "<span class="bcp14">SHOULD</span>", "<span class="bcp14">SHOULD NOT</span>", "<span class="bcp14">RECOMMENDED</span>", "<span class="bcp14">NOT RECOMMENDED</span>",
+"<span class="bcp14">MAY</span>", and "<span class="bcp14">OPTIONAL</span>" in this document are to be interpreted as
+described in BCP 14 <span>[<a href="#RFC2119" class="cite xref">RFC2119</a>]</span> <span>[<a href="#RFC8174" class="cite xref">RFC8174</a>]</span> when, and only when, they
+appear in all capitals, as shown here.<a href="#section-2-1" class="pilcrow">¶</a></p>
+<p id="section-2-2">The following notation is used:<a href="#section-2-2" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-2-3.1">
+          <p id="section-2-3.1.1"><code>||</code> denotes concatenation of byte strings.<a href="#section-2-3.1.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-2-3.2">
+          <p id="section-2-3.2.1"><code>uint8</code>, <code>uint16</code>, <code>uint32</code> and <code>uint64</code> denote unsigned integers
+encoded in network byte order (big-endian) on 1, 2, 4 and 8 bytes.<a href="#section-2-3.2.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-2-3.3">
+          <p id="section-2-3.3.1"><code>SHA256(x)</code> is the SHA-256 hash <span>[<a href="#FIPS180-4" class="cite xref">FIPS180-4</a>]</span> of the byte string <code>x</code>.<a href="#section-2-3.3.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-2-3.4">
+          <p id="section-2-3.4.1"><code>ZERO_ID</code> is the byte string of 32 zero bytes.<a href="#section-2-3.4.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-2-3.5">
+          <p id="section-2-3.5.1">String literals in double quotes, such as <code>"PQSM-v1-node-id"</code>, denote
+their ASCII encoding, without any terminating byte.<a href="#section-2-3.5.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-2-3.6">
+          <p id="section-2-3.6.1">In structures, <code>T name[n]</code> denotes <code>n</code> consecutive values of type <code>T</code>
+(<code>n</code> bytes when <code>T</code> is <code>opaque</code>). A length expression may refer to
+earlier fields of the same structure and to <code>body_length</code>. Structures
+are encoded as the concatenation of their fields, with no padding.<a href="#section-2-3.6.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-2-3.7">
+          <p id="section-2-3.7.1">To "reject" a message means: discard it, do not change any state, and
+do not send any response.<a href="#section-2-3.7.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-2-3.8">
+          <p id="section-2-3.8.1">"Now" is the current time, in seconds since 1970-01-01T00:00:00Z,
+excluding leap seconds.<a href="#section-2-3.8.1" class="pilcrow">¶</a></p>
+</li>
+      </ul>
+</section>
+</div>
+<div id="overview">
+<section id="section-3">
+      <h2 id="name-overview">
+<a href="#section-3" class="section-number selfRef">3. </a><a href="#name-overview" class="section-name selfRef">Overview</a>
+      </h2>
+<p id="section-3-1">Each node has a long-term identity key pair, used only for signatures.
+A node is identified by its Node Identifier (<a href="#node-id" class="auto internal xref">Section 6</a>), a hash of its
+identity public key.<a href="#section-3-1" class="pilcrow">¶</a></p>
+<p id="section-3-2">A node generates KEM key pairs called prekeys (<a href="#prekeys" class="auto internal xref">Section 7</a>): one signed
+prekey, replaced periodically, and a set of one-time prekeys, each used
+for at most one message. The node signs every prekey with its identity
+key and publishes them to one or more relays.<a href="#section-3-2" class="pilcrow">¶</a></p>
+<p id="section-3-3">To send a message to a node B, a node A:<a href="#section-3-3" class="pilcrow">¶</a></p>
+<ol start="1" type="1" class="normal type-1" id="section-3-4">
+<li id="section-3-4.1">
+          <p id="section-3-4.1.1">obtains from a relay B's identity public key, B's signed prekey and,
+if available, one of B's one-time prekeys, and verifies their
+signatures (<a href="#bundles" class="auto internal xref">Section 13</a>);<a href="#section-3-4.1.1" class="pilcrow">¶</a></p>
+</li>
+        <li id="section-3-4.2">
+          <p id="section-3-4.2.1">builds an inner message containing A's identity, a sequence number,
+the content and A's signature;<a href="#section-3-4.2.1" class="pilcrow">¶</a></p>
+</li>
+        <li id="section-3-4.3">
+          <p id="section-3-4.3.1">encrypts the inner message with HPKE to the one-time prekey, or to
+the signed prekey if no one-time prekey is available, and sends the
+resulting Sealed Message to a relay, addressed to B's Node
+Identifier.<a href="#section-3-4.3.1" class="pilcrow">¶</a></p>
+</li>
+      </ol>
+<p id="section-3-5">B decrypts the Sealed Message with the corresponding prekey private key,
+verifies A's signature and sequence number, and deletes the one-time
+prekey private key (<a href="#receiving" class="auto internal xref">Section 12</a>).<a href="#section-3-5" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="suites">
+<section id="section-4">
+      <h2 id="name-cipher-suites">
+<a href="#section-4" class="section-number selfRef">4. </a><a href="#name-cipher-suites" class="section-name selfRef">Cipher Suites</a>
+      </h2>
+<p id="section-4-1">A suite fixes every algorithm and every size used by a node. It is
+identified by a one-byte Suite value.<a href="#section-4-1" class="pilcrow">¶</a></p>
+<span id="name-pqsm-suites"></span><div id="suite-table">
+<table class="center" id="table-1">
+        <caption>
+<a href="#table-1" class="selfRef">Table 1</a>:
+<a href="#name-pqsm-suites" class="selfRef">PQSM Suites</a>
+        </caption>
+<thead>
+          <tr>
+            <th class="text-center" rowspan="1" colspan="1">Suite</th>
+            <th class="text-left" rowspan="1" colspan="1">Signature</th>
+            <th class="text-left" rowspan="1" colspan="1">HPKE KEM</th>
+            <th class="text-left" rowspan="1" colspan="1">HPKE KDF</th>
+            <th class="text-left" rowspan="1" colspan="1">HPKE AEAD</th>
+            <th class="text-center" rowspan="1" colspan="1">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="text-center" rowspan="1" colspan="1">0x01</td>
+            <td class="text-left" rowspan="1" colspan="1">Ed25519</td>
+            <td class="text-left" rowspan="1" colspan="1">MLKEM768-X25519 (0x647A)</td>
+            <td class="text-left" rowspan="1" colspan="1">HKDF-SHA256 (0x0001)</td>
+            <td class="text-left" rowspan="1" colspan="1">ChaCha20Poly1305 (0x0003)</td>
+            <td class="text-center" rowspan="1" colspan="1">
+              <span class="bcp14">MUST</span>
+</td>
+          </tr>
+          <tr>
+            <td class="text-center" rowspan="1" colspan="1">0x02</td>
+            <td class="text-left" rowspan="1" colspan="1">ML-DSA-65 + Ed25519</td>
+            <td class="text-left" rowspan="1" colspan="1">MLKEM768-X25519 (0x647A)</td>
+            <td class="text-left" rowspan="1" colspan="1">HKDF-SHA256 (0x0001)</td>
+            <td class="text-left" rowspan="1" colspan="1">ChaCha20Poly1305 (0x0003)</td>
+            <td class="text-center" rowspan="1" colspan="1">
+              <span class="bcp14">SHOULD</span>
+</td>
+          </tr>
+          <tr>
+            <td class="text-center" rowspan="1" colspan="1">0x03</td>
+            <td class="text-left" rowspan="1" colspan="1">Ed25519</td>
+            <td class="text-left" rowspan="1" colspan="1">MLKEM768-P256 (0x0050)</td>
+            <td class="text-left" rowspan="1" colspan="1">HKDF-SHA256 (0x0001)</td>
+            <td class="text-left" rowspan="1" colspan="1">AES-256-GCM (0x0002)</td>
+            <td class="text-center" rowspan="1" colspan="1">
+              <span class="bcp14">MAY</span>
+</td>
+          </tr>
+          <tr>
+            <td class="text-center" rowspan="1" colspan="1">0x04</td>
+            <td class="text-left" rowspan="1" colspan="1">ML-DSA-87 + Ed25519</td>
+            <td class="text-left" rowspan="1" colspan="1">MLKEM1024-P384 (0x0051)</td>
+            <td class="text-left" rowspan="1" colspan="1">HKDF-SHA384 (0x0002)</td>
+            <td class="text-left" rowspan="1" colspan="1">AES-256-GCM (0x0002)</td>
+            <td class="text-center" rowspan="1" colspan="1">
+              <span class="bcp14">MAY</span>
+</td>
+          </tr>
+        </tbody>
+      </table>
+</div>
+<p id="section-4-3">The KEMs are specified in <span>[<a href="#I-D.ietf-hpke-pq" class="cite xref">I-D.ietf-hpke-pq</a>]</span>; the KDFs and AEADs in
+<span>[<a href="#RFC9180" class="cite xref">RFC9180</a>]</span>. Signature algorithms are specified in <a href="#signatures" class="auto internal xref">Section 5</a>.<a href="#section-4-3" class="pilcrow">¶</a></p>
+<p id="section-4-4">Implementations <span class="bcp14">MUST</span> support suite 0x01 and <span class="bcp14">SHOULD</span> support suite 0x02.
+Suite 0x02 adds post-quantum authentication. Suite 0x03 uses only
+components approved by NIST, for deployments that require them. Suite
+0x04 targets a higher security level.<a href="#section-4-4" class="pilcrow">¶</a></p>
+<p id="section-4-5">Each suite determines the following sizes, in bytes:<a href="#section-4-5" class="pilcrow">¶</a></p>
+<span id="name-sizes-determined-by-each-su"></span><div id="size-table">
+<table class="center" id="table-2">
+        <caption>
+<a href="#table-2" class="selfRef">Table 2</a>:
+<a href="#name-sizes-determined-by-each-su" class="selfRef">Sizes determined by each suite</a>
+        </caption>
+<thead>
+          <tr>
+            <th class="text-center" rowspan="1" colspan="1">Suite</th>
+            <th class="text-center" rowspan="1" colspan="1">Nik</th>
+            <th class="text-center" rowspan="1" colspan="1">Nsig</th>
+            <th class="text-center" rowspan="1" colspan="1">Npk</th>
+            <th class="text-center" rowspan="1" colspan="1">Nenc</th>
+            <th class="text-center" rowspan="1" colspan="1">Nt</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="text-center" rowspan="1" colspan="1">0x01</td>
+            <td class="text-center" rowspan="1" colspan="1">32</td>
+            <td class="text-center" rowspan="1" colspan="1">64</td>
+            <td class="text-center" rowspan="1" colspan="1">1216</td>
+            <td class="text-center" rowspan="1" colspan="1">1120</td>
+            <td class="text-center" rowspan="1" colspan="1">16</td>
+          </tr>
+          <tr>
+            <td class="text-center" rowspan="1" colspan="1">0x02</td>
+            <td class="text-center" rowspan="1" colspan="1">1984</td>
+            <td class="text-center" rowspan="1" colspan="1">3373</td>
+            <td class="text-center" rowspan="1" colspan="1">1216</td>
+            <td class="text-center" rowspan="1" colspan="1">1120</td>
+            <td class="text-center" rowspan="1" colspan="1">16</td>
+          </tr>
+          <tr>
+            <td class="text-center" rowspan="1" colspan="1">0x03</td>
+            <td class="text-center" rowspan="1" colspan="1">32</td>
+            <td class="text-center" rowspan="1" colspan="1">64</td>
+            <td class="text-center" rowspan="1" colspan="1">1249</td>
+            <td class="text-center" rowspan="1" colspan="1">1153</td>
+            <td class="text-center" rowspan="1" colspan="1">16</td>
+          </tr>
+          <tr>
+            <td class="text-center" rowspan="1" colspan="1">0x04</td>
+            <td class="text-center" rowspan="1" colspan="1">2624</td>
+            <td class="text-center" rowspan="1" colspan="1">4691</td>
+            <td class="text-center" rowspan="1" colspan="1">1665</td>
+            <td class="text-center" rowspan="1" colspan="1">1665</td>
+            <td class="text-center" rowspan="1" colspan="1">16</td>
+          </tr>
+        </tbody>
+      </table>
+</div>
+<p id="section-4-7">Where <code>Nik</code> is the size of an identity public key, <code>Nsig</code> the size of a
+signature, <code>Npk</code> the size of a prekey public key (the KEM's <code>Npk</code>),
+<code>Nenc</code> the size of an HPKE encapsulated key and <code>Nt</code> the size of an AEAD
+authentication tag.<a href="#section-4-7" class="pilcrow">¶</a></p>
+<p id="section-4-8">A node supports one or more suites, and has a separate identity key
+pair and a separate set of prekeys for each of them. Two nodes can
+communicate only through a suite that both support.<a href="#section-4-8" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="signatures">
+<section id="section-5">
+      <h2 id="name-signatures">
+<a href="#section-5" class="section-number selfRef">5. </a><a href="#name-signatures" class="section-name selfRef">Signatures</a>
+      </h2>
+<p id="section-5-1"><code>Sign(sk, msg)</code> and <code>Verify(pk, msg, sig)</code> are defined per suite:<a href="#section-5-1" class="pilcrow">¶</a></p>
+<span class="break"></span><dl class="dlParallel" id="section-5-2">
+        <dt id="section-5-2.1">Ed25519 (suites 0x01 and 0x03):</dt>
+        <dd style="margin-left: 1.5em" id="section-5-2.2">
+          <p id="section-5-2.2.1"><code>Sign</code> is Ed25519 signing <span>[<a href="#RFC8032" class="cite xref">RFC8032</a>]</span>, Section 5.1.6. <code>Verify</code> is
+Ed25519 verification <span>[<a href="#RFC8032" class="cite xref">RFC8032</a>]</span>, Section 5.1.7, using the
+cofactorless equation <code>[S]B = R + [k]A'</code>, and rejecting signatures
+whose <code>S</code> is not less than the group order; this makes signatures
+non-malleable and makes all implementations agree on which
+signatures are valid. Public keys are 32 bytes and signatures
+64 bytes.<a href="#section-5-2.2.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+<dt id="section-5-2.3">ML-DSA-65 + Ed25519 (suite 0x02), ML-DSA-87 + Ed25519 (suite 0x04):</dt>
+        <dd style="margin-left: 1.5em" id="section-5-2.4">
+          <p id="section-5-2.4.1">The identity key pair is a pair of an ML-DSA key pair <span>[<a href="#FIPS204" class="cite xref">FIPS204</a>]</span>, of
+parameter set ML-DSA-65 or ML-DSA-87, and an Ed25519 key pair. The
+public key is <code>mldsa_pk || ed25519_pk</code>. <code>Sign(sk, msg)</code> is
+<code>ML-DSA.Sign(mldsa_sk, msg, ctx) || Ed25519.Sign(ed25519_sk, msg)</code>,
+where ML-DSA is used in its pure form (<span>[<a href="#FIPS204" class="cite xref">FIPS204</a>]</span>, Algorithm 2) with
+the context string <code>ctx = "PQSM-v1"</code>. <code>Verify</code> succeeds if and only
+if both component signatures are valid. ML-DSA-65 public keys and
+signatures are 1952 and 3309 bytes; ML-DSA-87 public keys and
+signatures are 2592 and 4627 bytes.<a href="#section-5-2.4.1" class="pilcrow">¶</a></p>
+</dd>
+      <dd class="break"></dd>
+</dl>
+<p id="section-5-3">Every message signed in PQSM includes the Suite value, so a signature
+produced for one suite is never valid for another. In particular, an
+attacker cannot remove the ML-DSA component of a suite 0x02 signature
+and present the remaining Ed25519 signature as a suite 0x01 signature.
+This construction is related to, but not the same as, the composite
+signatures of <span>[<a href="#RFC10073" class="cite xref">RFC10073</a>]</span>.<a href="#section-5-3" class="pilcrow">¶</a></p>
+<p id="section-5-4">Implementations <span class="bcp14">SHOULD</span> use the hedged variant of ML-DSA signing
+(<span>[<a href="#FIPS204" class="cite xref">FIPS204</a>]</span>); they <span class="bcp14">MAY</span> use the deterministic variant when no source of
+randomness is available.<a href="#section-5-4" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="node-id">
+<section id="section-6">
+      <h2 id="name-node-identifiers">
+<a href="#section-6" class="section-number selfRef">6. </a><a href="#name-node-identifiers" class="section-name selfRef">Node Identifiers</a>
+      </h2>
+<p id="section-6-1">The Node Identifier of a node, for a suite, is:<a href="#section-6-1" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-6-2">
+<pre>
+NodeID = SHA256("PQSM-v1-node-id" || 0x00 || uint8(Suite) || IK)
+</pre><a href="#section-6-2" class="pilcrow">¶</a>
+</div>
+<p id="section-6-3">where <code>IK</code> is the node's encoded identity public key for that suite. A
+Node Identifier is always 32 bytes.<a href="#section-6-3" class="pilcrow">¶</a></p>
+<p id="section-6-4">The value <code>ZERO_ID</code> is reserved and is never a valid Node Identifier. A
+node whose computed Node Identifier equals <code>ZERO_ID</code> <span class="bcp14">MUST</span> generate a new
+identity key pair.<a href="#section-6-4" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="prekeys">
+<section id="section-7">
+      <h2 id="name-prekeys">
+<a href="#section-7" class="section-number selfRef">7. </a><a href="#name-prekeys" class="section-name selfRef">Prekeys</a>
+      </h2>
+<p id="section-7-1">A prekey is an HPKE KEM key pair of the suite's KEM, generated with the
+KEM's <code>GenerateKeyPair</code> function. Each prekey has:<a href="#section-7-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-7-2.1">
+          <p id="section-7-2.1.1">a kind: 0x01 for the signed prekey, 0x02 for a one-time prekey;<a href="#section-7-2.1.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-7-2.2">
+          <p id="section-7-2.2.1">an identifier <code>prekey_id</code>, a <code>uint32</code> chosen by the owner, unique
+among all prekeys ever generated by the owner for the suite;<a href="#section-7-2.2.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-7-2.3">
+          <p id="section-7-2.3.1">an expiry time <code>not_after</code>, a <code>uint64</code> in seconds.<a href="#section-7-2.3.1" class="pilcrow">¶</a></p>
+</li>
+      </ul>
+<p id="section-7-3">A node has exactly one current signed prekey per suite. It <span class="bcp14">SHOULD</span>
+replace it at least every 7 days, and <span class="bcp14">MUST NOT</span> give it a <code>not_after</code>
+more than 29 days in the future; the validity rule below allows 30
+days, which leaves one day for clock differences. After replacing a
+signed prekey, a node <span class="bcp14">SHOULD</span> keep its private key for no more than 30
+days, to receive messages that were in transit, and <span class="bcp14">MUST</span> then delete
+it.<a href="#section-7-3" class="pilcrow">¶</a></p>
+<p id="section-7-4">A node maintains a set of one-time prekeys per suite. It deletes the
+private key of a one-time prekey when it accepts a message encrypted to
+it (<a href="#receiving" class="auto internal xref">Section 12</a>), or when the prekey expires.<a href="#section-7-4" class="pilcrow">¶</a></p>
+<div id="prekey-records">
+<section id="section-7.1">
+        <h3 id="name-prekey-records">
+<a href="#section-7.1" class="section-number selfRef">7.1. </a><a href="#name-prekey-records" class="section-name selfRef">Prekey Records</a>
+        </h3>
+<p id="section-7.1-1">A prekey is published as a Prekey Record:<a href="#section-7.1-1" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-7.1-2">
+<pre>
+struct {
+  uint8  kind;
+  uint32 prekey_id;
+  uint64 not_after;
+  opaque prekey_pk[Npk];
+  opaque signature[Nsig];
+} PrekeyRecord;
+</pre><a href="#section-7.1-2" class="pilcrow">¶</a>
+</div>
+<p id="section-7.1-3"><code>prekey_pk</code> is the output of the KEM's <code>SerializePublicKey</code>.
+<code>signature</code> is <code>Sign(IK_sk, prekey_signed_data)</code> with:<a href="#section-7.1-3" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-7.1-4">
+<pre>
+prekey_signed_data = "PQSM-v1-prekey" || 0x00 || uint8(Suite)
+                     || NodeID || uint8(kind) || uint32(prekey_id)
+                     || uint64(not_after) || prekey_pk
+</pre><a href="#section-7.1-4" class="pilcrow">¶</a>
+</div>
+<p id="section-7.1-5">A Prekey Record of a node with identity public key <code>IK</code> and Node
+Identifier <code>NodeID</code> is valid if and only if <code>kind</code> is 0x01 or 0x02,
+<code>not_after</code> is greater than now, <code>not_after</code> is not greater than now
+plus 2592000 seconds (30 days) if <code>kind</code> is 0x01, <code>prekey_pk</code> is a
+valid public key for the KEM, and
+<code>Verify(IK, prekey_signed_data, signature)</code> succeeds.<a href="#section-7.1-5" class="pilcrow">¶</a></p>
+<p id="section-7.1-6"><code>prekey_pk</code> is a valid public key for the KEM if and only if it is
+<code>Npk</code> bytes long, its ML-KEM encapsulation key passes the check of
+<span>[<a href="#FIPS203" class="cite xref">FIPS203</a>]</span>, Section 7.2, and its traditional component is a valid
+public key: any 32-byte string for X25519, and for P-256 and P-384 an
+uncompressed point on the curve other than the point at infinity.
+Checking only that the KEM's <code>DeserializePublicKey</code> succeeds is not
+sufficient, since for these KEMs it checks only the length.<a href="#section-7.1-6" class="pilcrow">¶</a></p>
+<p id="section-7.1-7">The size of a Prekey Record is <code>13 + Npk + Nsig</code> bytes.<a href="#section-7.1-7" class="pilcrow">¶</a></p>
+</section>
+</div>
+</section>
+</div>
+<div id="format">
+<section id="section-8">
+      <h2 id="name-message-format">
+<a href="#section-8" class="section-number selfRef">8. </a><a href="#name-message-format" class="section-name selfRef">Message Format</a>
+      </h2>
+<div id="header">
+<section id="section-8.1">
+        <h3 id="name-outer-header">
+<a href="#section-8.1" class="section-number selfRef">8.1. </a><a href="#name-outer-header" class="section-name selfRef">Outer Header</a>
+        </h3>
+<p id="section-8.1-1">Every PQSM message starts with an 8-byte Outer Header:<a href="#section-8.1-1" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-8.1-2">
+<pre>
+struct {
+  uint8  version;      /* 0x01 */
+  uint8  type;
+  uint8  suite;
+  uint8  flags;        /* 0x00 */
+  uint32 body_length;
+  opaque body[body_length];
+} PqsmMessage;
+</pre><a href="#section-8.1-2" class="pilcrow">¶</a>
+</div>
+<ul class="normal">
+<li class="normal" id="section-8.1-3.1">
+            <p id="section-8.1-3.1.1"><code>version</code>: this document defines version 0x01.<a href="#section-8.1-3.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-8.1-3.2">
+            <p id="section-8.1-3.2.1"><code>type</code>: one of the following values:<a href="#section-8.1-3.2.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<span id="name-pqsm-message-types"></span><div id="type-table">
+<table class="center" id="table-3">
+          <caption>
+<a href="#table-3" class="selfRef">Table 3</a>:
+<a href="#name-pqsm-message-types" class="selfRef">PQSM Message Types</a>
+          </caption>
+<thead>
+            <tr>
+              <th class="text-center" rowspan="1" colspan="1">Value</th>
+              <th class="text-left" rowspan="1" colspan="1">Message type</th>
+              <th class="text-left" rowspan="1" colspan="1">Sent by</th>
+              <th class="text-left" rowspan="1" colspan="1">Sent to</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="text-center" rowspan="1" colspan="1">0x01</td>
+              <td class="text-left" rowspan="1" colspan="1">Sealed Message</td>
+              <td class="text-left" rowspan="1" colspan="1">Node</td>
+              <td class="text-left" rowspan="1" colspan="1">Node, through relays</td>
+            </tr>
+            <tr>
+              <td class="text-center" rowspan="1" colspan="1">0x02</td>
+              <td class="text-left" rowspan="1" colspan="1">Publish</td>
+              <td class="text-left" rowspan="1" colspan="1">Node</td>
+              <td class="text-left" rowspan="1" colspan="1">Relay</td>
+            </tr>
+            <tr>
+              <td class="text-center" rowspan="1" colspan="1">0x03</td>
+              <td class="text-left" rowspan="1" colspan="1">Fetch</td>
+              <td class="text-left" rowspan="1" colspan="1">Node</td>
+              <td class="text-left" rowspan="1" colspan="1">Relay</td>
+            </tr>
+            <tr>
+              <td class="text-center" rowspan="1" colspan="1">0x04</td>
+              <td class="text-left" rowspan="1" colspan="1">Bundle</td>
+              <td class="text-left" rowspan="1" colspan="1">Relay</td>
+              <td class="text-left" rowspan="1" colspan="1">Node</td>
+            </tr>
+          </tbody>
+        </table>
+</div>
+<ul class="normal">
+<li class="normal" id="section-8.1-5.1">
+            <p id="section-8.1-5.1.1"><code>suite</code>: the suite of the message.<a href="#section-8.1-5.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-8.1-5.2">
+            <p id="section-8.1-5.2.1"><code>flags</code>: reserved. Senders <span class="bcp14">MUST</span> set it to 0x00.<a href="#section-8.1-5.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-8.1-5.3">
+            <p id="section-8.1-5.3.1"><code>body_length</code>: the length of <code>body</code>.<a href="#section-8.1-5.3.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<p id="section-8.1-6">The total length of a message is exactly <code>8 + body_length</code>. A message
+whose length is different, whose <code>version</code> is not 0x01, whose <code>type</code> is
+not in <a href="#type-table" class="auto internal xref">Table 3</a>, whose <code>suite</code> is not supported, or whose <code>flags</code>
+is not 0x00, <span class="bcp14">MUST</span> be rejected by any receiver, node or relay.<a href="#section-8.1-6" class="pilcrow">¶</a></p>
+<p id="section-8.1-7">Every field of every message has either a size fixed by the suite or an
+explicit length, so each message has exactly one valid parsing. A
+receiver <span class="bcp14">MUST</span> reject a message that contains bytes after the last field
+of its body.<a href="#section-8.1-7" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="sealed">
+<section id="section-8.2">
+        <h3 id="name-sealed-message-0x01">
+<a href="#section-8.2" class="section-number selfRef">8.2. </a><a href="#name-sealed-message-0x01" class="section-name selfRef">Sealed Message (0x01)</a>
+        </h3>
+<div class="alignLeft art-text artwork" id="section-8.2-1">
+<pre>
+struct {
+  opaque receiver[32];
+  uint8  prekey_kind;
+  uint32 prekey_id;
+  opaque enc[Nenc];
+  opaque ciphertext[body_length - 37 - Nenc];
+} SealedBody;
+</pre><a href="#section-8.2-1" class="pilcrow">¶</a>
+</div>
+<ul class="normal">
+<li class="normal" id="section-8.2-2.1">
+            <p id="section-8.2-2.1.1"><code>receiver</code>: the Node Identifier of the recipient.<a href="#section-8.2-2.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-8.2-2.2">
+            <p id="section-8.2-2.2.1"><code>prekey_kind</code>, <code>prekey_id</code>: the prekey to which the message is
+encrypted.<a href="#section-8.2-2.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-8.2-2.3">
+            <p id="section-8.2-2.3.1"><code>enc</code>, <code>ciphertext</code>: the HPKE encapsulated key and ciphertext of the
+Inner Message (<a href="#inner" class="auto internal xref">Section 8.3</a>).<a href="#section-8.2-2.3.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<p id="section-8.2-3">The Envelope Header is the first 45 bytes of a Sealed Message: the Outer
+Header, <code>receiver</code>, <code>prekey_kind</code> and <code>prekey_id</code>.<a href="#section-8.2-3" class="pilcrow">¶</a></p>
+<p id="section-8.2-4"><code>body_length</code> <span class="bcp14">MUST</span> be at least <code>37 + Nenc + Nt + 45 + Nik + Nsig</code>.<a href="#section-8.2-4" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="inner">
+<section id="section-8.3">
+        <h3 id="name-inner-message">
+<a href="#section-8.3" class="section-number selfRef">8.3. </a><a href="#name-inner-message" class="section-name selfRef">Inner Message</a>
+        </h3>
+<p id="section-8.3-1">The plaintext of a Sealed Message is an Inner Message:<a href="#section-8.3-1" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-8.3-2">
+<pre>
+struct {
+  uint8  content_type;
+  opaque sender[32];
+  opaque sender_ik[Nik];
+  uint64 sequence;
+  uint32 content_length;
+  opaque content[content_length];
+  opaque signature[Nsig];
+} InnerMessage;
+</pre><a href="#section-8.3-2" class="pilcrow">¶</a>
+</div>
+<ul class="normal">
+<li class="normal" id="section-8.3-3.1">
+            <p id="section-8.3-3.1.1"><code>content_type</code>: 0x01 (Data), 0x02 (Acknowledgment) or 0x03 (Data
+Request).<a href="#section-8.3-3.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-8.3-3.2">
+            <p id="section-8.3-3.2.1"><code>sender</code>: the Node Identifier of the sender.<a href="#section-8.3-3.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-8.3-3.3">
+            <p id="section-8.3-3.3.1"><code>sender_ik</code>: the identity public key of the sender.<a href="#section-8.3-3.3.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-8.3-3.4">
+            <p id="section-8.3-3.4.1"><code>sequence</code>: the sender's sequence number (<a href="#sequence" class="auto internal xref">Section 10</a>).<a href="#section-8.3-3.4.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-8.3-3.5">
+            <p id="section-8.3-3.5.1"><code>content</code>: the content, whose structure depends on <code>content_type</code>.<a href="#section-8.3-3.5.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-8.3-3.6">
+            <p id="section-8.3-3.6.1"><code>signature</code>: <code>Sign(sender_ik_sk, message_signed_data)</code>, with:<a href="#section-8.3-3.6.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<div class="alignLeft art-text artwork" id="section-8.3-4">
+<pre>
+message_signed_data = "PQSM-v1-message" || 0x00 || EnvelopeHeader
+                      || enc || uint8(content_type) || sender
+                      || sender_ik || uint64(sequence)
+                      || uint32(content_length) || content
+</pre><a href="#section-8.3-4" class="pilcrow">¶</a>
+</div>
+<p id="section-8.3-5">The signature covers the Envelope Header and <code>enc</code>. It is therefore
+bound to the recipient and to this particular encryption: a recipient
+cannot re-encrypt a signed Inner Message to a third party and present it
+as sent by the original sender.<a href="#section-8.3-5" class="pilcrow">¶</a></p>
+<p id="section-8.3-6">The size of an Inner Message is <code>45 + Nik + content_length + Nsig</code>.<a href="#section-8.3-6" class="pilcrow">¶</a></p>
+<p id="section-8.3-7">The contents are:<a href="#section-8.3-7" class="pilcrow">¶</a></p>
+<span class="break"></span><dl class="dlParallel" id="section-8.3-8">
+          <dt id="section-8.3-8.1">Data (0x01):</dt>
+          <dd style="margin-left: 1.5em" id="section-8.3-8.2">
+            <p id="section-8.3-8.2.1"><code>opaque data_id[32]</code> followed by the payload, which is the rest of
+<code>content</code>. <code>content_length</code> <span class="bcp14">MUST</span> be at least 32. <code>data_id</code>
+identifies the data; in an answer to a Data Request it is the
+requested identifier.<a href="#section-8.3-8.2.1" class="pilcrow">¶</a></p>
+</dd>
+          <dd class="break"></dd>
+<dt id="section-8.3-8.3">Acknowledgment (0x02):</dt>
+          <dd style="margin-left: 1.5em" id="section-8.3-8.4">
+            <p id="section-8.3-8.4.1"><code>uint64 acked_sequence</code>, <code>opaque message_hash[32]</code> and <code>uint8
+status</code>. <code>content_length</code> <span class="bcp14">MUST</span> be 41. An Acknowledgment answers an
+accepted Data message or, with status Not Found, an accepted Data
+Request. <code>acked_sequence</code> is the <code>sequence</code> of the answered Inner
+Message and <code>message_hash</code> is <code>SHA256</code> of the complete Sealed Message
+that carried it. <code>status</code> is
+0x00 (Success), 0x01 (Processing Error) or 0x02 (Not Found).<a href="#section-8.3-8.4.1" class="pilcrow">¶</a></p>
+</dd>
+          <dd class="break"></dd>
+<dt id="section-8.3-8.5">Data Request (0x03):</dt>
+          <dd style="margin-left: 1.5em" id="section-8.3-8.6">
+            <p id="section-8.3-8.6.1"><code>opaque data_id[32]</code>. <code>content_length</code> <span class="bcp14">MUST</span> be 32.<a href="#section-8.3-8.6.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+</dl>
+</section>
+</div>
+<div id="publish">
+<section id="section-8.4">
+        <h3 id="name-publish-0x02">
+<a href="#section-8.4" class="section-number selfRef">8.4. </a><a href="#name-publish-0x02" class="section-name selfRef">Publish (0x02)</a>
+        </h3>
+<div class="alignLeft art-text artwork" id="section-8.4-1">
+<pre>
+struct {
+  opaque ik[Nik];
+  PrekeyRecord signed_prekey;
+  uint16 count;
+  PrekeyRecord one_time_prekeys[count];
+} PublishBody;
+</pre><a href="#section-8.4-1" class="pilcrow">¶</a>
+</div>
+<p id="section-8.4-2"><code>body_length</code> <span class="bcp14">MUST</span> be <code>Nik + 2 + (count + 1) * (13 + Npk + Nsig)</code>.
+<code>signed_prekey</code> <span class="bcp14">MUST</span> have kind 0x01 and every element of
+<code>one_time_prekeys</code> <span class="bcp14">MUST</span> have kind 0x02. A relay <span class="bcp14">MUST</span> reject a Publish
+that does not meet these rules.<a href="#section-8.4-2" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="fetch">
+<section id="section-8.5">
+        <h3 id="name-fetch-0x03">
+<a href="#section-8.5" class="section-number selfRef">8.5. </a><a href="#name-fetch-0x03" class="section-name selfRef">Fetch (0x03)</a>
+        </h3>
+<div class="alignLeft art-text artwork" id="section-8.5-1">
+<pre>
+struct {
+  opaque node_id[32];
+} FetchBody;
+</pre><a href="#section-8.5-1" class="pilcrow">¶</a>
+</div>
+<p id="section-8.5-2"><code>body_length</code> <span class="bcp14">MUST</span> be 32.<a href="#section-8.5-2" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="bundle">
+<section id="section-8.6">
+        <h3 id="name-bundle-0x04">
+<a href="#section-8.6" class="section-number selfRef">8.6. </a><a href="#name-bundle-0x04" class="section-name selfRef">Bundle (0x04)</a>
+        </h3>
+<div class="alignLeft art-text artwork" id="section-8.6-1">
+<pre>
+struct {
+  opaque ik[Nik];
+  PrekeyRecord signed_prekey;
+  uint8 has_one_time_prekey;
+  PrekeyRecord one_time_prekey[has_one_time_prekey];
+} BundleBody;
+</pre><a href="#section-8.6-1" class="pilcrow">¶</a>
+</div>
+<p id="section-8.6-2"><code>has_one_time_prekey</code> <span class="bcp14">MUST</span> be 0 or 1, and <code>body_length</code> <span class="bcp14">MUST</span> be
+<code>Nik + 1 + (1 + has_one_time_prekey) * (13 + Npk + Nsig)</code>.<a href="#section-8.6-2" class="pilcrow">¶</a></p>
+</section>
+</div>
+</section>
+</div>
+<div id="encryption">
+<section id="section-9">
+      <h2 id="name-encryption">
+<a href="#section-9" class="section-number selfRef">9. </a><a href="#name-encryption" class="section-name selfRef">Encryption</a>
+      </h2>
+<p id="section-9-1">The Inner Message is encrypted with HPKE in base mode (<span>[<a href="#RFC9180" class="cite xref">RFC9180</a>]</span>,
+Section 6.1), using the single-shot API, with the KEM, KDF and AEAD of
+the suite. For the KDFs of this document, this is identical to base
+mode in <span>[<a href="#I-D.ietf-hpke-hpke" class="cite xref">I-D.ietf-hpke-hpke</a>]</span>, on which <span>[<a href="#I-D.ietf-hpke-pq" class="cite xref">I-D.ietf-hpke-pq</a>]</span> builds:<a href="#section-9-1" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-9-2">
+<pre>
+info = "PQSM-v1-sealed" || 0x00 || uint8(Suite) || receiver
+       || uint8(prekey_kind) || uint32(prekey_id)
+aad  = EnvelopeHeader
+enc, ciphertext = SealBase(prekey_pk, info, aad, InnerMessage)
+InnerMessage = OpenBase(enc, prekey_sk, info, aad, ciphertext)
+</pre><a href="#section-9-2" class="pilcrow">¶</a>
+</div>
+<p id="section-9-3">The Envelope Header contains <code>body_length</code>, which the sender computes as
+<code>37 + Nenc + len(InnerMessage) + Nt</code> before encrypting. The signature of
+the Inner Message covers <code>enc</code> (<a href="#inner" class="auto internal xref">Section 8.3</a>), so the sender first
+generates <code>enc</code> and the HPKE context with <code>SetupBaseS</code>, then signs, then
+seals the Inner Message with the context's <code>Seal</code> function, exactly
+once; this is equivalent to <code>SealBase</code>.<a href="#section-9-3" class="pilcrow">¶</a></p>
+<p id="section-9-4">A sender <span class="bcp14">MUST</span> use a new HPKE encapsulation for each message, and <span class="bcp14">MUST NOT</span> use an HPKE context to encrypt more than one message.<a href="#section-9-4" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="sequence">
+<section id="section-10">
+      <h2 id="name-sequence-numbers">
+<a href="#section-10" class="section-number selfRef">10. </a><a href="#name-sequence-numbers" class="section-name selfRef">Sequence Numbers</a>
+      </h2>
+<p id="section-10-1">Each node has one sequence counter per suite. The <code>sequence</code> of each
+Inner Message a node sends <span class="bcp14">MUST</span> be strictly greater than the <code>sequence</code>
+of every Inner Message it previously sent with the same identity key,
+including across restarts. A node can meet this requirement by
+persisting its counter, or by deriving it from a clock that never goes
+backwards. A node <span class="bcp14">MUST NOT</span> send a <code>sequence</code> greater than 2^64 - 1;
+after sending the value 2^64 - 1, it <span class="bcp14">MUST</span> generate a new identity key
+pair before sending again.<a href="#section-10-1" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="node-state">
+<section id="section-11">
+      <h2 id="name-node-state">
+<a href="#section-11" class="section-number selfRef">11. </a><a href="#name-node-state" class="section-name selfRef">Node State</a>
+      </h2>
+<p id="section-11-1">For each supported suite, a node holds:<a href="#section-11-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-11-2.1">
+          <p id="section-11-2.1.1">its identity key pair and Node Identifier;<a href="#section-11-2.1.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-11-2.2">
+          <p id="section-11-2.2.1">its signed prekeys and one-time prekeys that have not been deleted,
+with their private keys;<a href="#section-11-2.2.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-11-2.3">
+          <p id="section-11-2.3.1">its sequence counter;<a href="#section-11-2.3.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-11-2.4">
+          <p id="section-11-2.4.1">a peer table, mapping a Node Identifier to a peer record containing
+the peer's identity public key and <code>last_sequence</code>, the <code>sequence</code> of
+the last Inner Message accepted from that peer.<a href="#section-11-2.4.1" class="pilcrow">¶</a></p>
+</li>
+      </ul>
+<p id="section-11-3">A node <span class="bcp14">MUST NOT</span> delete a peer record or decrease its <code>last_sequence</code>,
+including across restarts: replay protection (<a href="#security" class="auto internal xref">Section 16</a>) depends on
+it.<a href="#section-11-3" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="receiving">
+<section id="section-12">
+      <h2 id="name-receiving-a-sealed-message">
+<a href="#section-12" class="section-number selfRef">12. </a><a href="#name-receiving-a-sealed-message" class="section-name selfRef">Receiving a Sealed Message</a>
+      </h2>
+<p id="section-12-1">A node processing a received byte string <code>M</code> <span class="bcp14">MUST</span> perform the following
+steps, in this order. If any step says to reject, the node rejects the
+message and stops.<a href="#section-12-1" class="pilcrow">¶</a></p>
+<ol start="1" type="1" class="normal type-1" id="section-12-2">
+<li id="section-12-2.1">
+          <p id="section-12-2.1.1">If <code>M</code> is shorter than 8 bytes, or its Outer Header is not valid
+(<a href="#header" class="auto internal xref">Section 8.1</a>), reject.<a href="#section-12-2.1.1" class="pilcrow">¶</a></p>
+</li>
+        <li id="section-12-2.2">
+          <p id="section-12-2.2.1">If <code>type</code> is 0x04, process the message as a Bundle
+(<a href="#processing-bundle" class="auto internal xref">Section 13.2</a>) instead. Otherwise, if <code>type</code> is not 0x01,
+reject.<a href="#section-12-2.2.1" class="pilcrow">¶</a></p>
+</li>
+        <li id="section-12-2.3">
+          <p id="section-12-2.3.1">If <code>body_length</code> is less than <code>37 + Nenc + Nt + 45 + Nik + Nsig</code>,
+reject. Parse the Sealed Message.<a href="#section-12-2.3.1" class="pilcrow">¶</a></p>
+</li>
+        <li id="section-12-2.4">
+          <p id="section-12-2.4.1">If <code>receiver</code> is not the node's own Node Identifier for <code>suite</code>,
+reject.<a href="#section-12-2.4.1" class="pilcrow">¶</a></p>
+</li>
+        <li id="section-12-2.5">
+          <p id="section-12-2.5.1">If the node holds no prekey private key of kind <code>prekey_kind</code> and
+identifier <code>prekey_id</code> for <code>suite</code>, reject.<a href="#section-12-2.5.1" class="pilcrow">¶</a></p>
+</li>
+        <li id="section-12-2.6">
+          <p id="section-12-2.6.1">Compute <code>info</code> and <code>aad</code> and decrypt the Inner Message with
+<code>OpenBase</code> (<a href="#encryption" class="auto internal xref">Section 9</a>). If decryption fails, reject.<a href="#section-12-2.6.1" class="pilcrow">¶</a></p>
+</li>
+        <li id="section-12-2.7">
+          <p id="section-12-2.7.1">If the plaintext is shorter than <code>45 + Nik + Nsig</code> bytes, reject.
+(After step 3 this cannot occur with the AEADs of this document;
+the check is kept for robustness.)
+Parse the Inner Message. If <code>content_type</code> is not 0x01, 0x02 or
+0x03, if the plaintext length is not
+<code>45 + Nik + content_length + Nsig</code>, or if <code>content_length</code> does not
+meet the constraint of <code>content_type</code>, reject.<a href="#section-12-2.7.1" class="pilcrow">¶</a></p>
+</li>
+        <li id="section-12-2.8">
+          <p id="section-12-2.8.1">If <code>sender</code> is not <code>SHA256("PQSM-v1-node-id" || 0x00 ||
+uint8(suite) || sender_ik)</code>, or <code>sender</code> is <code>ZERO_ID</code> or the node's
+own Node Identifier, reject.<a href="#section-12-2.8.1" class="pilcrow">¶</a></p>
+</li>
+        <li id="section-12-2.9">
+          <p id="section-12-2.9.1">If <code>Verify(sender_ik, message_signed_data, signature)</code> fails,
+reject.<a href="#section-12-2.9.1" class="pilcrow">¶</a></p>
+</li>
+        <li id="section-12-2.10">
+          <p id="section-12-2.10.1">If the peer table has a record for <code>sender</code> and <code>sequence</code> is not
+greater than its <code>last_sequence</code>, reject.<a href="#section-12-2.10.1" class="pilcrow">¶</a></p>
+</li>
+        <li id="section-12-2.11">
+          <p id="section-12-2.11.1">If <code>content_type</code> is Acknowledgment and <code>status</code> is not 0x00, 0x01
+or 0x02, reject. If the peer table has no record for <code>sender</code> and
+the node's limit on the rate of creation of new peer records
+(<a href="#security" class="auto internal xref">Section 16</a>) is exceeded, reject.<a href="#section-12-2.11.1" class="pilcrow">¶</a></p>
+</li>
+        <li id="section-12-2.12">
+          <p id="section-12-2.12.1">Accept the message:<a href="#section-12-2.12.1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-12-2.12.2.1">
+              <p id="section-12-2.12.2.1.1">If <code>prekey_kind</code> is 0x02, delete the private key of the one-time
+prekey <code>prekey_id</code>.<a href="#section-12-2.12.2.1.1" class="pilcrow">¶</a></p>
+</li>
+            <li class="normal" id="section-12-2.12.2.2">
+              <p id="section-12-2.12.2.2.1">Create the peer record for <code>sender</code> with <code>sender_ik</code>, if it does
+not exist, and set its <code>last_sequence</code> to <code>sequence</code>.<a href="#section-12-2.12.2.2.1" class="pilcrow">¶</a></p>
+</li>
+            <li class="normal" id="section-12-2.12.2.3">
+              <p id="section-12-2.12.2.3.1">Deliver <code>sender</code>, <code>content_type</code> and <code>content</code> to the
+application.<a href="#section-12-2.12.2.3.1" class="pilcrow">¶</a></p>
+</li>
+          </ul>
+</li>
+      </ol>
+<p id="section-12-3">A node changes its state only in step 12. A rejected message therefore
+never changes the state, and each Inner Message is accepted at most once
+(<a href="#security" class="auto internal xref">Section 16</a>).<a href="#section-12-3" class="pilcrow">¶</a></p>
+<p id="section-12-4">Since a Node Identifier is the hash of the identity public key, and
+assuming that SHA-256 is collision resistant, an existing peer record
+always contains the same identity public key as any later accepted
+message from that peer.<a href="#section-12-4" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="bundles">
+<section id="section-13">
+      <h2 id="name-relays-and-prekey-distribut">
+<a href="#section-13" class="section-number selfRef">13. </a><a href="#name-relays-and-prekey-distribut" class="section-name selfRef">Relays and Prekey Distribution</a>
+      </h2>
+<div id="relay-behavior">
+<section id="section-13.1">
+        <h3 id="name-relay-behavior">
+<a href="#section-13.1" class="section-number selfRef">13.1. </a><a href="#name-relay-behavior" class="section-name selfRef">Relay Behavior</a>
+        </h3>
+<p id="section-13.1-1">A relay stores Prekey Records and forwards Sealed Messages. Relays are
+not trusted for any security property of PQSM.<a href="#section-13.1-1" class="pilcrow">¶</a></p>
+<p id="section-13.1-2">On receiving a Publish message, a relay <span class="bcp14">MUST</span> compute <code>NodeID</code> from
+<code>suite</code> and <code>ik</code>, and <span class="bcp14">MUST</span> discard every Prekey Record that is not valid
+for that <code>ik</code> and <code>NodeID</code>. It then stores <code>ik</code> for that node. It
+stores the valid signed prekey if it stores no signed prekey for that
+node, or if its <code>not_after</code> is later than that of the signed prekey it
+currently stores for that node. It then processes the valid one-time
+prekeys in order, storing each one whose <code>prekey_id</code> it has not stored
+for that node before, including earlier in the same Publish.<a href="#section-13.1-2" class="pilcrow">¶</a></p>
+<p id="section-13.1-3">On receiving a Fetch message for a Node Identifier and suite for which
+it stores a signed prekey, a relay answers with a Bundle containing the
+identity public key, the signed prekey and, if it has one, a one-time
+prekey. A relay <span class="bcp14">MUST</span> remove a one-time prekey from its storage when it
+includes it in a Bundle, and <span class="bcp14">MUST NOT</span> include the same one-time prekey
+in two Bundles. A relay <span class="bcp14">MUST NOT</span> include in a Bundle a Prekey Record
+whose <code>not_after</code> is not greater than now, and <span class="bcp14">SHOULD</span> delete such
+records; it <span class="bcp14">MAY</span> forget the <code>prekey_id</code> of a one-time prekey after its
+<code>not_after</code>. A relay that stores no unexpired signed prekey for that
+node does not answer.<a href="#section-13.1-3" class="pilcrow">¶</a></p>
+<p id="section-13.1-4">A relay forwards each Sealed Message towards the node identified by its
+<code>receiver</code>. A relay <span class="bcp14">MUST</span> reject a Sealed Message whose <code>body_length</code> is
+less than <code>37 + Nenc + Nt + 45 + Nik + Nsig</code>. It <span class="bcp14">MAY</span> store Sealed
+Messages for nodes that are offline. A relay <span class="bcp14">MUST NOT</span> modify a message.<a href="#section-13.1-4" class="pilcrow">¶</a></p>
+<p id="section-13.1-5">How a node retrieves the Sealed Messages stored for it is outside the
+scope of this document. Retrieval <span class="bcp14">SHOULD</span> be authenticated, for example
+by a signature of the node's identity key over a challenge chosen by
+the relay; otherwise any party can retrieve, and thereby suppress,
+another node's messages.<a href="#section-13.1-5" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="processing-bundle">
+<section id="section-13.2">
+        <h3 id="name-processing-a-bundle">
+<a href="#section-13.2" class="section-number selfRef">13.2. </a><a href="#name-processing-a-bundle" class="section-name selfRef">Processing a Bundle</a>
+        </h3>
+<p id="section-13.2-1">A Bundle answers the Fetch for Node Identifier
+<code>N = SHA256("PQSM-v1-node-id" || 0x00 || uint8(suite) || ik)</code> and suite
+<code>suite</code>, where <code>suite</code> and <code>ik</code> are those of the Bundle. A Fetch is
+outstanding from when the node sends it until a Bundle answering it is
+accepted; a rejected Bundle does not change this. A node <span class="bcp14">MAY</span> consider
+a Fetch no longer outstanding after a local timeout.<a href="#section-13.2-1" class="pilcrow">¶</a></p>
+<p id="section-13.2-2">A node <span class="bcp14">MUST</span> reject a Bundle unless it answers an outstanding Fetch, its
+signed prekey is a valid Prekey Record of kind 0x01, and its one-time
+prekey, if present, is a valid Prekey Record of kind 0x02
+(<a href="#prekeys" class="auto internal xref">Section 7</a>).<a href="#section-13.2-2" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="sending-a-sealed-message">
+<section id="section-13.3">
+        <h3 id="name-sending-a-sealed-message">
+<a href="#section-13.3" class="section-number selfRef">13.3. </a><a href="#name-sending-a-sealed-message" class="section-name selfRef">Sending a Sealed Message</a>
+        </h3>
+<p id="section-13.3-1">To send content to node <code>N</code>, a sender:<a href="#section-13.3-1" class="pilcrow">¶</a></p>
+<ol start="1" type="1" class="normal type-1" id="section-13.3-2">
+<li id="section-13.3-2.1">
+            <p id="section-13.3-2.1.1">obtains a valid Bundle for <code>N</code>;<a href="#section-13.3-2.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li id="section-13.3-2.2">
+            <p id="section-13.3-2.2.1">selects the one-time prekey of the Bundle if there is one and the
+sender has not already encrypted a message to it, and the signed
+prekey otherwise;<a href="#section-13.3-2.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li id="section-13.3-2.3">
+            <p id="section-13.3-2.3.1">increments its sequence counter, builds the Inner Message and
+encrypts it (<a href="#encryption" class="auto internal xref">Section 9</a>).<a href="#section-13.3-2.3.1" class="pilcrow">¶</a></p>
+</li>
+        </ol>
+<p id="section-13.3-3">A sender <span class="bcp14">MUST NOT</span> encrypt two messages to the same one-time prekey. To
+this end, a sender remembers, for each one-time prekey it has encrypted
+a message to, the suite, the recipient's Node Identifier and the
+<code>prekey_id</code>; it <span class="bcp14">MAY</span> forget an entry after the prekey's <code>not_after</code>. A
+sender <span class="bcp14">MAY</span> reuse the signed prekey of a Bundle for several messages
+until its <code>not_after</code>.<a href="#section-13.3-3" class="pilcrow">¶</a></p>
+</section>
+</div>
+</section>
+</div>
+<div id="message-exchanges">
+<section id="section-14">
+      <h2 id="name-message-exchanges">
+<a href="#section-14" class="section-number selfRef">14. </a><a href="#name-message-exchanges" class="section-name selfRef">Message Exchanges</a>
+      </h2>
+<ul class="normal">
+<li class="normal" id="section-14-1.1">
+          <p id="section-14-1.1.1">A node <span class="bcp14">SHOULD</span> answer a Data Request with a Data message whose
+<code>data_id</code> is the requested identifier, or with an Acknowledgment with
+status Not Found.<a href="#section-14-1.1.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-14-1.2">
+          <p id="section-14-1.2.1">A node <span class="bcp14">MAY</span> answer an accepted Data message with an Acknowledgment.
+Nodes <span class="bcp14">MUST NOT</span> acknowledge an Acknowledgment, and <span class="bcp14">MUST NOT</span> send any
+response to a rejected message.<a href="#section-14-1.2.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-14-1.3">
+          <p id="section-14-1.3.1">To answer, a node obtains a Bundle of the sender, using the Node
+Identifier of the accepted Inner Message.<a href="#section-14-1.3.1" class="pilcrow">¶</a></p>
+</li>
+      </ul>
+</section>
+</div>
+<div id="transport">
+<section id="section-15">
+      <h2 id="name-transport">
+<a href="#section-15" class="section-number selfRef">15. </a><a href="#name-transport" class="section-name selfRef">Transport</a>
+      </h2>
+<p id="section-15-1">Over a stream transport such as TCP, each PQSM message is preceded by
+its length as a <code>uint32</code>. Over a datagram transport such as UDP, each
+datagram carries exactly one PQSM message; a message that does not fit
+in one datagram <span class="bcp14">MUST</span> be sent over a stream transport.<a href="#section-15-1" class="pilcrow">¶</a></p>
+<p id="section-15-2">Implementations <span class="bcp14">MUST</span> accept messages with a <code>body_length</code> up to 65535
+bytes, and <span class="bcp14">MAY</span> accept larger ones. A node <span class="bcp14">SHOULD</span> split its one-time
+prekeys over several Publish messages so that each <code>body_length</code> is at
+most 65535. How relays discover each other and
+route messages is outside the scope of this document.<a href="#section-15-2" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="security">
+<section id="section-16">
+      <h2 id="name-security-considerations">
+<a href="#section-16" class="section-number selfRef">16. </a><a href="#name-security-considerations" class="section-name selfRef">Security Considerations</a>
+      </h2>
+<p id="section-16-1">The properties below assume that the HPKE construction of each suite is
+IND-CCA2 secure, which <span>[<a href="#I-D.ietf-hpke-pq" class="cite xref">I-D.ietf-hpke-pq</a>]</span> argues holds as long as
+either the post-quantum or the traditional component of the KEM is
+secure; that the signature scheme is strongly unforgeable (for hybrid
+suites, as long as either component is); and that SHA-256 is collision
+resistant.<a href="#section-16-1" class="pilcrow">¶</a></p>
+<span class="break"></span><dl class="dlParallel" id="section-16-2">
+        <dt id="section-16-2.1">Confidentiality:</dt>
+        <dd style="margin-left: 1.5em" id="section-16-2.2">
+          <p id="section-16-2.2.1">The content of a Sealed Message can only be read with the private key
+of the prekey it is encrypted to. Because the KEMs are hybrid, an
+attacker who records messages today and later obtains a quantum
+computer cannot decrypt them, as long as ML-KEM is secure.<a href="#section-16-2.2.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+<dt id="section-16-2.3">Forward secrecy:</dt>
+        <dd style="margin-left: 1.5em" id="section-16-2.4">
+          <p id="section-16-2.4.1">Once the recipient has deleted the private key of a prekey, a message
+encrypted to it remains confidential even if all the recipient's
+other keys are later compromised. For one-time prekeys, this happens
+when the message is accepted; for signed prekeys, at the latest 30
+days after the prekey is replaced. Messages encrypted to a signed
+prekey therefore have weaker forward secrecy, and nodes <span class="bcp14">SHOULD</span>
+publish enough one-time prekeys to cover their expected traffic.<a href="#section-16-2.4.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+<dt id="section-16-2.5">Authentication:</dt>
+        <dd style="margin-left: 1.5em" id="section-16-2.6">
+          <p id="section-16-2.6.1">A node accepts an Inner Message with sender <code>S</code> only if it carries a
+valid signature under the identity key whose hash is <code>S</code>. The
+signature covers the recipient's Node Identifier and the encapsulated
+key, which prevents its reuse in another Sealed Message. Prekeys are
+signed, so a relay cannot substitute its own prekey. With suites 0x02
+and 0x04, authentication also resists quantum-capable attackers, as
+long as ML-DSA is secure.<a href="#section-16-2.6.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+<dt id="section-16-2.7">Replay protection:</dt>
+        <dd style="margin-left: 1.5em" id="section-16-2.8">
+          <p id="section-16-2.8.1">A node accepts an Inner Message only if its signed <code>sequence</code> is
+greater than that of every Inner Message previously accepted from the
+same sender. A replayed Sealed Message is therefore rejected, and a
+message to a one-time prekey cannot even be decrypted a second time.
+HPKE itself does not protect against replay (<span>[<a href="#I-D.ietf-hpke-hpke" class="cite xref">I-D.ietf-hpke-hpke</a>]</span>);
+PQSM uses a new HPKE context for every message.<a href="#section-16-2.8.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+<dt id="section-16-2.9">Sender privacy:</dt>
+        <dd style="margin-left: 1.5em" id="section-16-2.10">
+          <p id="section-16-2.10.1">Relays see the recipient, the prekey identifier, the size and the
+timing of each Sealed Message, but not the sender, which is only
+inside the encryption. A relay can still link the node that fetched a
+one-time prekey to the Sealed Message that uses it, for example
+through network addresses; senders that need stronger anonymity
+<span class="bcp14">SHOULD</span> fetch Bundles and send messages through an anonymity network.<a href="#section-16-2.10.1" class="pilcrow">¶</a></p>
+</dd>
+      <dd class="break"></dd>
+</dl>
+<p id="section-16-3">The first message accepted from a peer is trusted on first use: PQSM
+binds a Node Identifier to an identity key, but not to any real-world
+identity. Applications that need such a binding <span class="bcp14">MUST</span> distribute Node
+Identifiers through an authenticated channel.<a href="#section-16-3" class="pilcrow">¶</a></p>
+<p id="section-16-4">PQSM does not provide post-compromise security: an attacker who obtains
+a node's identity private key can impersonate it until the node stops
+using that key, and an attacker who obtains its prekey private keys can
+decrypt the messages encrypted to them that the node has not yet
+received. Applications that need post-compromise security should use a
+session protocol with continuous key updates, such as MLS <span>[<a href="#RFC9420" class="cite xref">RFC9420</a>]</span>.<a href="#section-16-4" class="pilcrow">¶</a></p>
+<p id="section-16-5">A relay can drop, delay or reorder messages, and can withhold one-time
+prekeys so that senders fall back to the signed prekey. It cannot make
+a node accept a modified or replayed message. A relay that hands out
+the same one-time prekey twice only causes the second message to be
+rejected, since the recipient deletes the private key after the first.<a href="#section-16-5" class="pilcrow">¶</a></p>
+<p id="section-16-6">Because sequence numbers must strictly increase, a message that a relay
+delays past a later message from the same sender is rejected at step
+10, and the sender is not informed. If it was encrypted to a one-time
+prekey, that private key is not deleted until the prekey expires.
+Applications that need reliable delivery <span class="bcp14">SHOULD</span> agree that recipients
+acknowledge every accepted Data message, and <span class="bcp14">SHOULD</span> resend
+unacknowledged content in a new message.<a href="#section-16-6" class="pilcrow">¶</a></p>
+<p id="section-16-7">A node never deletes peer records, so an attacker who creates many
+identities can make it store many records. Implementations <span class="bcp14">SHOULD</span> limit
+the rate at which they create new peer records, and reject messages
+from unknown senders when the limit is exceeded (step 11 of
+<a href="#receiving" class="auto internal xref">Section 12</a>).<a href="#section-16-7" class="pilcrow">¶</a></p>
+<p id="section-16-8">Some implementations of the MLKEM768-X25519 KEM reject an encapsulated
+key whose X25519 component produces an all-zero shared secret, and
+others do not. Only a malicious sender can produce such a message; a
+receiver either rejects it at step 6 or processes it normally, and
+neither case affects the security of other messages.<a href="#section-16-8" class="pilcrow">¶</a></p>
+<p id="section-16-9">A recipient decrypts a Sealed Message before it can authenticate the
+sender, so an attacker can make it perform one decapsulation and one
+decryption per message without knowing any key. A recipient never
+changes its state for a message that fails authentication: in
+particular, it does not delete a one-time prekey, so an attacker cannot
+exhaust one-time prekeys by sending forged messages.<a href="#section-16-9" class="pilcrow">¶</a></p>
+<p id="section-16-10">Nodes <span class="bcp14">SHOULD</span> store private keys in protected storage, such as a hardware
+security module, when available.<a href="#section-16-10" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="iana-considerations">
+<section id="section-17">
+      <h2 id="name-iana-considerations">
+<a href="#section-17" class="section-number selfRef">17. </a><a href="#name-iana-considerations" class="section-name selfRef">IANA Considerations</a>
+      </h2>
+<p id="section-17-1">IANA is requested to create a new registry group "Post-Quantum Sealed
+Messaging (PQSM)" with the following registries, all using the
+"Specification Required" policy <span>[<a href="#RFC8126" class="cite xref">RFC8126</a>]</span>.<a href="#section-17-1" class="pilcrow">¶</a></p>
+<span class="break"></span><dl class="dlParallel" id="section-17-2">
+        <dt id="section-17-2.1">PQSM Message Types:</dt>
+        <dd style="margin-left: 1.5em" id="section-17-2.2">
+          <p id="section-17-2.2.1">Initial contents in <a href="#type-table" class="auto internal xref">Table 3</a>. Values 0x00 and 0xFF are reserved.<a href="#section-17-2.2.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+<dt id="section-17-2.3">PQSM Suites:</dt>
+        <dd style="margin-left: 1.5em" id="section-17-2.4">
+          <p id="section-17-2.4.1">Initial contents in <a href="#suite-table" class="auto internal xref">Table 1</a> and <a href="#size-table" class="auto internal xref">Table 2</a>. Value 0x00 is
+reserved.<a href="#section-17-2.4.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+<dt id="section-17-2.5">PQSM Content Types:</dt>
+        <dd style="margin-left: 1.5em" id="section-17-2.6">
+          <p id="section-17-2.6.1">0x01 Data, 0x02 Acknowledgment, 0x03 Data Request. Value 0x00 is
+reserved.<a href="#section-17-2.6.1" class="pilcrow">¶</a></p>
+</dd>
+      <dd class="break"></dd>
+</dl>
+</section>
+</div>
+<div id="sec-combined-references">
+<section id="section-18">
+      <h2 id="name-references">
+<a href="#section-18" class="section-number selfRef">18. </a><a href="#name-references" class="section-name selfRef">References</a>
+      </h2>
+<div id="sec-normative-references">
+<section id="section-18.1">
+        <h3 id="name-normative-references">
+<a href="#section-18.1" class="section-number selfRef">18.1. </a><a href="#name-normative-references" class="section-name selfRef">Normative References</a>
+        </h3>
+<dl class="references">
+<dt id="FIPS180-4">[FIPS180-4]</dt>
+        <dd>
+<span class="refAuthor">National Institute of Standards and Technology</span>, <span class="refTitle">"Secure Hash Standard (SHS)"</span>, <span class="seriesInfo">FIPS 180-4</span>, <time datetime="2015-08" class="refDate">August 2015</time>, <span>&lt;<a href="https://doi.org/10.6028/NIST.FIPS.180-4">https://doi.org/10.6028/NIST.FIPS.180-4</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="FIPS203">[FIPS203]</dt>
+        <dd>
+<span class="refAuthor">National Institute of Standards and Technology</span>, <span class="refTitle">"Module-Lattice-Based Key-Encapsulation Mechanism Standard"</span>, <span class="seriesInfo">FIPS 203</span>, <time datetime="2024-08" class="refDate">August 2024</time>, <span>&lt;<a href="https://doi.org/10.6028/NIST.FIPS.203">https://doi.org/10.6028/NIST.FIPS.203</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="FIPS204">[FIPS204]</dt>
+        <dd>
+<span class="refAuthor">National Institute of Standards and Technology</span>, <span class="refTitle">"Module-Lattice-Based Digital Signature Standard"</span>, <span class="seriesInfo">FIPS 204</span>, <time datetime="2024-08" class="refDate">August 2024</time>, <span>&lt;<a href="https://doi.org/10.6028/NIST.FIPS.204">https://doi.org/10.6028/NIST.FIPS.204</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="I-D.ietf-hpke-pq">[I-D.ietf-hpke-pq]</dt>
+        <dd>
+<span class="refAuthor">Barnes, R.</span> and <span class="refAuthor">D. Connolly</span>, <span class="refTitle">"Post-Quantum and Post-Quantum/Traditional Hybrid Algorithms for HPKE"</span>, <span class="refContent">Work in Progress</span>, <span class="seriesInfo">Internet-Draft, draft-ietf-hpke-pq-05</span>, <time datetime="2026-07-06" class="refDate">6 July 2026</time>, <span>&lt;<a href="https://datatracker.ietf.org/doc/html/draft-ietf-hpke-pq-05">https://datatracker.ietf.org/doc/html/draft-ietf-hpke-pq-05</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC2119">[RFC2119]</dt>
+        <dd>
+<span class="refAuthor">Bradner, S.</span>, <span class="refTitle">"Key words for use in RFCs to Indicate Requirement Levels"</span>, <span class="seriesInfo">BCP 14</span>, <span class="seriesInfo">RFC 2119</span>, <span class="seriesInfo">DOI 10.17487/RFC2119</span>, <time datetime="1997-03" class="refDate">March 1997</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc2119">https://www.rfc-editor.org/rfc/rfc2119</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC8032">[RFC8032]</dt>
+        <dd>
+<span class="refAuthor">Josefsson, S.</span> and <span class="refAuthor">I. Liusvaara</span>, <span class="refTitle">"Edwards-Curve Digital Signature Algorithm (EdDSA)"</span>, <span class="seriesInfo">RFC 8032</span>, <span class="seriesInfo">DOI 10.17487/RFC8032</span>, <time datetime="2017-01" class="refDate">January 2017</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc8032">https://www.rfc-editor.org/rfc/rfc8032</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC8174">[RFC8174]</dt>
+        <dd>
+<span class="refAuthor">Leiba, B.</span>, <span class="refTitle">"Ambiguity of Uppercase vs Lowercase in RFC 2119 Key Words"</span>, <span class="seriesInfo">BCP 14</span>, <span class="seriesInfo">RFC 8174</span>, <span class="seriesInfo">DOI 10.17487/RFC8174</span>, <time datetime="2017-05" class="refDate">May 2017</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc8174">https://www.rfc-editor.org/rfc/rfc8174</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC9180">[RFC9180]</dt>
+      <dd>
+<span class="refAuthor">Barnes, R.</span>, <span class="refAuthor">Bhargavan, K.</span>, <span class="refAuthor">Lipp, B.</span>, and <span class="refAuthor">C. Wood</span>, <span class="refTitle">"Hybrid Public Key Encryption"</span>, <span class="seriesInfo">RFC 9180</span>, <span class="seriesInfo">DOI 10.17487/RFC9180</span>, <time datetime="2022-02" class="refDate">February 2022</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc9180">https://www.rfc-editor.org/rfc/rfc9180</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+</dl>
+</section>
+</div>
+<div id="sec-informative-references">
+<section id="section-18.2">
+        <h3 id="name-informative-references">
+<a href="#section-18.2" class="section-number selfRef">18.2. </a><a href="#name-informative-references" class="section-name selfRef">Informative References</a>
+        </h3>
+<dl class="references">
+<dt id="I-D.ietf-hpke-hpke">[I-D.ietf-hpke-hpke]</dt>
+        <dd>
+<span class="refAuthor">Barnes, R.</span>, <span class="refAuthor">Bhargavan, K.</span>, <span class="refAuthor">Lipp, B.</span>, and <span class="refAuthor">C. A. Wood</span>, <span class="refTitle">"Hybrid Public Key Encryption"</span>, <span class="refContent">Work in Progress</span>, <span class="seriesInfo">Internet-Draft, draft-ietf-hpke-hpke-06</span>, <time datetime="2026-10-28" class="refDate">28 October 2026</time>, <span>&lt;<a href="https://datatracker.ietf.org/doc/html/draft-ietf-hpke-hpke-06">https://datatracker.ietf.org/doc/html/draft-ietf-hpke-hpke-06</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="PQXDH">[PQXDH]</dt>
+        <dd>
+<span class="refAuthor">Signal Messenger</span>, <span class="refTitle">"The PQXDH Key Agreement Protocol"</span>, <time datetime="2023" class="refDate">2023</time>, <span>&lt;<a href="https://signal.org/docs/specifications/pqxdh/">https://signal.org/docs/specifications/pqxdh/</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC8126">[RFC8126]</dt>
+        <dd>
+<span class="refAuthor">Cotton, M.</span>, <span class="refAuthor">Leiba, B.</span>, and <span class="refAuthor">T. Narten</span>, <span class="refTitle">"Guidelines for Writing an IANA Considerations Section in RFCs"</span>, <span class="seriesInfo">BCP 26</span>, <span class="seriesInfo">RFC 8126</span>, <span class="seriesInfo">DOI 10.17487/RFC8126</span>, <time datetime="2017-06" class="refDate">June 2017</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc8126">https://www.rfc-editor.org/rfc/rfc8126</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC9420">[RFC9420]</dt>
+        <dd>
+<span class="refAuthor">Barnes, R.</span>, <span class="refAuthor">Beurdouche, B.</span>, <span class="refAuthor">Robert, R.</span>, <span class="refAuthor">Millican, J.</span>, <span class="refAuthor">Omara, E.</span>, and <span class="refAuthor">K. Cohn-Gordon</span>, <span class="refTitle">"The Messaging Layer Security (MLS) Protocol"</span>, <span class="seriesInfo">RFC 9420</span>, <span class="seriesInfo">DOI 10.17487/RFC9420</span>, <time datetime="2023-07" class="refDate">July 2023</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc9420">https://www.rfc-editor.org/rfc/rfc9420</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC10073">[RFC10073]</dt>
+      <dd>
+<span class="refAuthor">Ounsworth, M.</span>, <span class="refAuthor">Gray, J.</span>, <span class="refAuthor">Pala, M.</span>, <span class="refAuthor">Klaußner, J.</span>, and <span class="refAuthor">S. Fluhrer</span>, <span class="refTitle">"Composite Module-Lattice-Based Digital Signature Algorithm (ML-DSA) for Use in X.509 Public Key Infrastructure"</span>, <span class="seriesInfo">RFC 10073</span>, <span class="seriesInfo">DOI 10.17487/RFC10073</span>, <time datetime="2026-11" class="refDate">November 2026</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc10073">https://www.rfc-editor.org/rfc/rfc10073</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+</dl>
+</section>
+</div>
+</section>
+</div>
+<div id="acknowledgments">
+<section id="appendix-A">
+      <h2 id="name-acknowledgments">
+<a href="#name-acknowledgments" class="section-name selfRef">Acknowledgments</a>
+      </h2>
+<p id="appendix-A-1">The author thanks the members of the Crypto Forum Research Group for
+their feedback.<a href="#appendix-A-1" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="authors-addresses">
+<section id="appendix-B">
+      <h2 id="name-authors-address">
+<a href="#name-authors-address" class="section-name selfRef">Author's Address</a>
+      </h2>
+<address class="vcard">
+        <div dir="auto" class="left"><span class="fn nameRole">Isak Ruas</span></div>
+<div dir="auto" class="left"><span class="org">Nrolabs</span></div>
+<div dir="auto" class="left"><span class="country-name">Brazil</span></div>
+<div class="email">
+<span>Email:</span>
+<a href="mailto:isakruas@nrolabs.com" class="email">isakruas@nrolabs.com</a>
+</div>
+</address>
+</section>
+</div>
+<script>const toc = document.getElementById("toc");
+toc.querySelector("h2").addEventListener("click", e => {
+  toc.classList.toggle("active");
+});
+toc.querySelector("nav").addEventListener("click", e => {
+  toc.classList.remove("active");
+});
+</script>
+</body>
+</html>
