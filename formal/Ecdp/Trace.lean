@@ -5,13 +5,13 @@ namespace Ecdp
 /-- Process a sequence of received (time, byte string) pairs with
     `receiveDetailed`; returns the final state and the list of accepted Sealed
     Messages, in order (accepted Bundles update the state only). -/
-def runTrace (C : Crypto) : State → List (Nat × Bytes) → State × List Accepted
+def runTrace (C : Crypto) (rl : RateLimit) : State → List (Nat × Bytes) → State × List Accepted
   | s, [] => (s, [])
   | s, (now, M) :: Ms =>
-    match receiveDetailed C now s M with
-    | some (s', .sealed a) => let r := runTrace C s' Ms; (r.1, a :: r.2)
-    | some (s', .bundle _ _) => runTrace C s' Ms
-    | none => runTrace C s Ms
+    match receiveDetailed C rl now s M with
+    | some (s', .sealed a) => let r := runTrace C rl s' Ms; (r.1, a :: r.2)
+    | some (s', .bundle _ _) => runTrace C rl s' Ms
+    | none => runTrace C rl s Ms
 
 theorem findPrekey_some {l : List Prekey} {k i : Nat} {p : Prekey}
     (h : findPrekey l k i = some p) : p ∈ l ∧ p.kind = k ∧ p.prekeyId = i := by

@@ -23,7 +23,7 @@ def crypto : Crypto where
   sign s _ _ := List.replicate (Nsig s) 0
   verify s _ _ sig := sig.length == Nsig s
   kemKeyGen s r := (r, pad (Npk s) r)
-  kemPkValid s pk := pk.length == Npk s
+  validPublicKey s pk := pk.length == Npk s
   setupBaseS s pk _ _ := (pad (Nenc s) pk, pk)
   ctxSeal s _ _ pt := pt ++ List.replicate (Nt s) 0
   openBase s _ _ _ _ ct :=
@@ -54,11 +54,11 @@ def preOneTime : Prekey := ⟨2, 8, 2000000000, pad 1216 [4], [4]⟩
 
 def receiver : State :=
   { suite := .s01, ikPk := ikR, ikSk := [2], prekeys := [preSigned, preOneTime],
-    sequence := 0, peers := fun _ => none, pendingFetches := [] }
+    sequence := 0, peers := fun _ => none, pendingFetches := [], usedOneTime := [] }
 
 def sender : State :=
   { suite := .s01, ikPk := ikS, ikSk := [1], prekeys := [], sequence := 0,
-    peers := fun _ => none, pendingFetches := [] }
+    peers := fun _ => none, pendingFetches := [], usedOneTime := [] }
 
 def contentFor : Nat → Bytes
   | 2 => List.replicate 41 0       -- Acknowledgment, status 0x00
@@ -90,19 +90,20 @@ theorem setup (p : Prekey) (hp : p = preSigned ∨ p = preOneTime) (ct : Nat)
     any time `now`), with that content type and that prekey kind. -/
 theorem T5_nonvacuous (ct kind now : Nat) (hct : ct = 1 ∨ ct = 2 ∨ ct = 3)
     (hkind : kind = 1 ∨ kind = 2) :
-    ∃ (C : Crypto) (rcv : State) (M : Bytes) (rcv' : State) (a : Accepted),
-      C.Correct ∧ receiveDetailed C now rcv M = some (rcv', .sealed a) ∧
+    ∃ (C : Crypto) (rl : RateLimit) (rcv : State) (M : Bytes) (rcv' : State) (a : Accepted),
+      C.Correct ∧ receiveDetailed C rl now rcv M = some (rcv', .sealed a) ∧
       a.inner.contentType = ct ∧ a.body.prekeyKind = kind ∧
-      receive C now rcv M = some (rcv', .delivered a.delivery) := by
+      receive C rl now rcv M = some (rcv', .delivered a.delivery) := by
   have key : ∀ p : Prekey, (p = preSigned ∨ p = preOneTime) → p.kind = kind →
-      ∃ (C : Crypto) (rcv : State) (M : Bytes) (rcv' : State) (a : Accepted),
-      C.Correct ∧ receiveDetailed C now rcv M = some (rcv', .sealed a) ∧
+      ∃ (C : Crypto) (rl : RateLimit) (rcv : State) (M : Bytes) (rcv' : State) (a : Accepted),
+      C.Correct ∧ receiveDetailed C rl now rcv M = some (rcv', .sealed a) ∧
       a.inner.contentType = ct ∧ a.body.prekeyKind = kind ∧
-      receive C now rcv M = some (rcv', .delivered a.delivery) := by
+      receive C rl now rcv M = some (rcv', .delivered a.delivery) := by
     intro p hp hk
     have h := (receiveDetailed_sealed_iff (now := now)).mpr
-      (T4_completeness_detailed crypto crypto_correct [] (setup p hp ct hct))
-    refine ⟨crypto, receiver, _, _, _, crypto_correct, h, rfl, hk, ?_⟩
+      (T4_completeness_detailed crypto crypto_correct [] (fun _ _ => false) now (setup p hp ct hct)
+        (Or.inr rfl))
+    refine ⟨crypto, fun _ _ => false, receiver, _, _, _, crypto_correct, h, rfl, hk, ?_⟩
     simp only [receive, h, Option.map_some, Event.outcome]
   rcases hkind with rfl | rfl
   · exact key preSigned (Or.inl rfl) rfl
@@ -113,7 +114,7 @@ def demo : List Bool :=
   [preSigned, preOneTime].flatMap fun p => [1, 2, 3].map fun ct =>
     let M := (buildSealed crypto sender (receiver.ownId crypto) p.kind p.prekeyId p.pk ct
       (contentFor ct) []).2
-    (receive crypto 0 receiver M).isSome
+    (receive crypto (fun _ _ => false) 0 receiver M).isSome
 
 end Toy
 end Ecdp

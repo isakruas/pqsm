@@ -7,7 +7,7 @@ import Ecdp.Theorems.StateProps
 
 namespace Ecdp
 
-variable {C : Crypto} {now : Nat}
+variable {C : Crypto} {rl : RateLimit} {now : Nat}
 
 /-- T6 (authentication). If a node accepts a message with sender `S`, then
     the EnvelopeHeader covered by the signature is the exact first 45 bytes of
@@ -19,7 +19,7 @@ variable {C : Crypto} {now : Nat}
 theorem T6_authentication {signedBy : Suite → Bytes → Bytes → Prop}
     (hUF : Unforgeable C signedBy) (hInj : NodeIdInjective C)
     {s s' : State} {M : Bytes} {a : Accepted}
-    (h' : receiveDetailed C now s M = some (s', .sealed a)) :
+    (h' : receiveDetailed C rl now s M = some (s', .sealed a)) :
     a.envelopeHeader = M.take 45 ∧
     a.envelopeHeader = encodeHeader a.header ++ a.body.receiver ++ u8 a.body.prekeyKind
         ++ u32 a.body.prekeyId ∧
@@ -65,7 +65,7 @@ theorem T6_binding {signedBy : Suite → Bytes → Bytes → Prop}
     (hsent : ∀ x ∈ sent, x.1.length = 45 ∧ x.2.1.length = Nenc s.suite)
     (hOnly : ∀ d, signedBy s.suite ik d →
       ∃ x ∈ sent, d = messageSignedData x.1 x.2.1 x.2.2)
-    (h' : receiveDetailed C now s M = some (s', .sealed a))
+    (h' : receiveDetailed C rl now s M = some (s', .sealed a))
     (hS : a.inner.sender = nodeId C s.suite ik) :
     ∃ x ∈ sent, x.1 = M.take 45 ∧ x.2.1 = a.body.enc ∧
       innerSignedPart x.2.2 = innerSignedPart a.inner := by
@@ -89,7 +89,7 @@ def PeersConsistent (C : Crypto) (s : State) : Prop :=
     `NodeIdInjective` the stored key equals `sender_ik` of the accepted message. -/
 theorem T6_peer_ik_consistent (hInj : NodeIdInjective C)
     {s s' : State} {M : Bytes} {a : Accepted} (hinv : PeersConsistent C s)
-    (h' : receiveDetailed C now s M = some (s', .sealed a)) :
+    (h' : receiveDetailed C rl now s M = some (s', .sealed a)) :
     PeersConsistent C s' ∧
     ∀ r, s.peers a.inner.sender = some r → r.ik = a.inner.senderIk := by
   have h := receiveDetailed_sealed_iff.mp h'

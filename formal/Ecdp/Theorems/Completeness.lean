@@ -60,14 +60,15 @@ def honestAccepted (C : Crypto) (snd rcv : State) (p : Prekey) (ctype : Nat)
     plaintext := encodeInner s m
     inner := m }
 
-/-- Steps 1–6 and 8–11 succeed on an honest message, for any step-7 constant
-    the step-7 result is taken as a hypothesis (`h7`), proved below. -/
+/-- Steps 1–6 and 8–11 succeed on an honest message; the step-7 result is taken
+    as a hypothesis (`h7`), proved below. -/
 theorem honest_accepts (C : Crypto) (hC : C.Correct) {snd rcv : State} {p : Prekey}
-    {ctype : Nat} {content : Bytes} (rand : Bytes)
+    {ctype : Nat} {content : Bytes} (rand : Bytes) (rl : RateLimit) (now : Nat)
     (H : HonestSetup C snd rcv p ctype content)
+    (hrate : (rcv.peers (snd.ownId C)).isSome = true ∨ rl rcv now = false)
     (h7 : parseInner rcv.suite (honestAccepted C snd rcv p ctype content rand).plaintext
       = some (honestAccepted C snd rcv p ctype content rand).inner) :
-    Accepts C rcv (buildSealed C snd (rcv.ownId C) p.kind p.prekeyId p.pk ctype content rand).2
+    Accepts C rl now rcv (buildSealed C snd (rcv.ownId C) p.kind p.prekeyId p.pk ctype content rand).2
       (honestAccepted C snd rcv p ctype content rand) := by
   obtain ⟨hsuite, ⟨ikr, hikSk, hikPk⟩, ⟨pkr, hpSk, hpPk⟩, hheld, hkind, hid, hct, hcl, hack, hseq,
     hfresh, hnz, hne, hL⟩ := H
@@ -104,7 +105,7 @@ theorem honest_accepts (C : Crypto) (hC : C.Correct) {snd rcv : State} {p : Prek
   have hmin : minSealedBodyLength rcv.suite ≤ sealedBodyLengthFor rcv.suite content.length := by
     simp only [minSealedBodyLength, sealedBodyLengthFor]; omega
   refine ⟨?g_len, ?g_hdr, ?g_blen, rfl, hmin, ?g_sb, hrid.symm, hheld, ?g_eh, ?g_pt, h7, ?g_snd, ?g_nz, ?g_ns, ?g_sig,
-    ?g_fresh, ?g_ack⟩
+    ?g_fresh, ?g_ack, ?g_rate⟩
   case g_len => simp [hehl]; omega
   case g_hdr =>
     rw [hM, ← headerCodec_enc (· == rcv.suite)]
@@ -148,6 +149,9 @@ theorem honest_accepts (C : Crypto) (hC : C.Correct) {snd rcv : State} {p : Prek
     by_cases h2 : ctype = 2
     · have := hack h2; simp only [h2, bne_self_eq_false, Bool.false_or, decide_eq_true_eq]; exact this
     · simp [h2]
+  case g_rate =>
+    simp only [hmf.1]
+    rcases hrate with h | h <;> simp [h]
 
 theorem parseInner_encode_some (S : Suite) (m : InnerMessage)
     (hw : (innerFieldsCodec S).wf m) (h1 : contentTypeValid m.contentType = true)
@@ -199,31 +203,35 @@ theorem honest_step7 (C : Crypto) (hC : C.Correct) {snd rcv : State} {p : Prekey
 /-- T4 (completeness), Sealed branch in detail: the receiver accepts exactly the
     honest record (prekey kind/id, inner message) and moves to `acceptState`. -/
 theorem T4_completeness_detailed (C : Crypto) (hC : C.Correct) {snd rcv : State} {p : Prekey}
-    {ctype : Nat} {content : Bytes} (rand : Bytes)
-    (H : HonestSetup C snd rcv p ctype content) :
-    receiveSealedDetailed C rcv
+    {ctype : Nat} {content : Bytes} (rand : Bytes) (rl : RateLimit) (now : Nat)
+    (H : HonestSetup C snd rcv p ctype content)
+    (hrate : (rcv.peers (snd.ownId C)).isSome = true ∨ rl rcv now = false) :
+    receiveSealedDetailed C rl now rcv
         (buildSealed C snd (rcv.ownId C) p.kind p.prekeyId p.pk ctype content rand).2
       = some (acceptState rcv (honestAccepted C snd rcv p ctype content rand).body
           (honestAccepted C snd rcv p ctype content rand).inner,
         honestAccepted C snd rcv p ctype content rand) :=
-  receive_iff.mpr ⟨honest_accepts C hC rand H (honest_step7 C hC rand H), rfl⟩
+  receive_iff.mpr ⟨honest_accepts C hC rand rl now H hrate (honest_step7 C hC rand H), rfl⟩
 
 /-- T4 (completeness). For an honest sender and a receiver holding the prekey
     (kind 0x01 or 0x02) for which the sender is unknown or its new sequence
     exceeds `last_sequence`, the honestly built Sealed Message of any content type
     is accepted by `receive` (at any time) and delivers exactly the sender's
-    NodeID, the content type and the content. Hypotheses: `Crypto.Correct` only. -/
+    NodeID, the content type and the content, provided the sender is already
+    known or the receiver's limit on new peer records (`rl`) is not exceeded.
+    Hypotheses: `Crypto.Correct` only. -/
 theorem T4_completeness (C : Crypto) (hC : C.Correct) {snd rcv : State} {p : Prekey}
-    {ctype : Nat} {content : Bytes} (rand : Bytes) (now : Nat)
-    (H : HonestSetup C snd rcv p ctype content) :
-    ∃ rcv', receive C now rcv
+    {ctype : Nat} {content : Bytes} (rand : Bytes) (rl : RateLimit) (now : Nat)
+    (H : HonestSetup C snd rcv p ctype content)
+    (hrate : (rcv.peers (snd.ownId C)).isSome = true ∨ rl rcv now = false) :
+    ∃ rcv', receive C rl now rcv
         (buildSealed C snd (rcv.ownId C) p.kind p.prekeyId p.pk ctype content rand).2
       = some (rcv', .delivered ⟨snd.ownId C, ctype, content⟩) := by
   obtain ⟨-, -, hsnd, hct, hc, -⟩ := honest_inner C hC rand H
   refine ⟨acceptState rcv (honestAccepted C snd rcv p ctype content rand).body
       (honestAccepted C snd rcv p ctype content rand).inner, ?_⟩
   unfold receive
-  rw [receiveDetailed_sealed_iff.mpr (T4_completeness_detailed C hC rand H)]
+  rw [receiveDetailed_sealed_iff.mpr (T4_completeness_detailed C hC rand rl now H hrate)]
   simp only [Option.map_some, Event.outcome, Accepted.delivery, hsnd, hct, hc]
 
 end Ecdp

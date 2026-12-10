@@ -7,23 +7,23 @@ import Ecdp.Trace
 
 namespace Ecdp
 
-variable {C : Crypto}
+variable {C : Crypto} {rl : RateLimit}
 
 /-! ## T2 -/
 
 /-- T2(a): a rejected message never changes the state. -/
 theorem T2_reject_unchanged {now : Nat} {s : State} {M : Bytes}
-    (h : receive C now s M = none) : stepState C now s M = s := by
+    (h : receive C rl now s M = none) : stepState C rl now s M = s := by
   unfold receive at h
   unfold stepState
-  cases hr : receiveDetailed C now s M with
+  cases hr : receiveDetailed C rl now s M with
   | none => rfl
   | some p => rw [hr] at h; cases h
 
 /-- T2(b): acceptance changes only (a) the one-time prekey that was used
     (deleted, if kind 0x02) and (b) the peer record of the sender. -/
 theorem T2_accept_frame {now : Nat} {s s' : State} {M : Bytes} {a : Accepted}
-    (h' : receiveDetailed C now s M = some (s', .sealed a)) :
+    (h' : receiveDetailed C rl now s M = some (s', .sealed a)) :
     s'.suite = s.suite ∧ s'.ikPk = s.ikPk ∧ s'.ikSk = s.ikSk ∧ s'.sequence = s.sequence ∧
     s'.pendingFetches = s.pendingFetches ∧
     -- the prekey used is one the node held, with the kind/id of the envelope
@@ -62,7 +62,7 @@ theorem T2_accept_frame {now : Nat} {s s' : State} {M : Bytes} {a : Accepted}
 /-- T2(c): an accepted Bundle changes only the set of outstanding Fetches: the
     Fetch it answers (for `N`, which was outstanding) is removed. -/
 theorem T2_bundle_frame {now : Nat} {s s' : State} {M N : Bytes} {b : BundleBody}
-    (h : receiveDetailed C now s M = some (s', .bundle N b)) :
+    (h : receiveDetailed C rl now s M = some (s', .bundle N b)) :
     s' = { s with pendingFetches := s.pendingFetches.erase N } ∧ N ∈ s.pendingFetches :=
   let r := processBundle_some (receiveDetailed_bundle h)
   ⟨r.1, r.2.1⟩
@@ -71,18 +71,18 @@ theorem T2_bundle_frame {now : Nat} {s s' : State} {M N : Bytes} {b : BundleBody
 theorem receiveDetailed_of_sealed {now : Nat} {s : State} {M body : Bytes} {h : OuterHeader}
     (h8 : 8 ≤ M.length) (hh : (headerCodec (· == s.suite)).dec M = some (h, body))
     (hl : body.length = h.bodyLength) (ht : h.type = .sealed) :
-    receiveDetailed C now s M = (receiveSealedDetailed C s M).map fun p => (p.1, .sealed p.2) := by
+    receiveDetailed C rl now s M = (receiveSealedDetailed C rl now s M).map fun p => (p.1, .sealed p.2) := by
   unfold receiveDetailed
   have h8' : ¬ M.length < 8 := by omega
   simp only [h8', ↓reduceIte, hh, hl, ne_eq, not_true_eq_false, ht, reduceCtorEq]
 
 /-! ## T3 -/
 
-theorem sealed_replay_rejected {s s' : State} {M : Bytes} {a : Accepted}
-    (h : receiveSealedDetailed C s M = some (s', a)) :
-    receiveSealedDetailed C s' M = none := by
+theorem sealed_replay_rejected {now now' : Nat} {s s' : State} {M : Bytes} {a : Accepted}
+    (h : receiveSealedDetailed C rl now s M = some (s', a)) :
+    receiveSealedDetailed C rl now' s' M = none := by
   obtain ⟨hA, rfl⟩ := receive_iff.mp h
-  cases h2 : receiveSealedDetailed C (acceptState s a.body a.inner) M with
+  cases h2 : receiveSealedDetailed C rl now' (acceptState s a.body a.inner) M with
   | none => rfl
   | some p =>
     obtain ⟨s'', a'⟩ := p
@@ -126,18 +126,18 @@ theorem sealed_replay_rejected {s s' : State} {M : Bytes} {a : Accepted}
 /-- T3(a): a Sealed Message accepted once is rejected when received again,
     at any later time. -/
 theorem T3_replay_rejected {now : Nat} {s s' : State} {M : Bytes} {a : Accepted}
-    (h : receiveDetailed C now s M = some (s', .sealed a)) (now' : Nat) :
-    receiveDetailed C now' s' M = none := by
+    (h : receiveDetailed C rl now s M = some (s', .sealed a)) (now' : Nat) :
+    receiveDetailed C rl now' s' M = none := by
   have hs := receiveDetailed_sealed_iff.mp h
   obtain ⟨hA, rfl⟩ := receive_iff.mp hs
-  have e := @receiveDetailed_of_sealed C now' (acceptState s a.body a.inner) M _ _ hA.len hA.hdr
+  have e := @receiveDetailed_of_sealed C rl now' (acceptState s a.body a.inner) M _ _ hA.len hA.hdr
     hA.blen hA.sealed
   rw [e, sealed_replay_rejected hs]
   rfl
 
 /-- One step never adds prekeys. -/
 theorem step_prekeys_sublist (now : Nat) (s : State) (M : Bytes) :
-    (stepState C now s M).prekeys.Sublist s.prekeys := by
+    (stepState C rl now s M).prekeys.Sublist s.prekeys := by
   unfold stepState
   split
   · rename_i s' e h
@@ -148,8 +148,8 @@ theorem step_prekeys_sublist (now : Nat) (s : State) (M : Bytes) :
       exact List.Sublist.refl _
   · exact List.Sublist.refl _
 
-theorem accept_lastSeq_mono {s s' : State} {M : Bytes} {a : Accepted}
-    (h : receiveSealedDetailed C s M = some (s', a)) (S : Bytes) (q : Nat)
+theorem accept_lastSeq_mono {now : Nat} {s s' : State} {M : Bytes} {a : Accepted}
+    (h : receiveSealedDetailed C rl now s M = some (s', a)) (S : Bytes) (q : Nat)
     (hq : ∃ r, s.peers S = some r ∧ q ≤ r.lastSequence) :
     ∃ r, s'.peers S = some r ∧ q ≤ r.lastSequence := by
   obtain ⟨hA, rfl⟩ := receive_iff.mp h
@@ -164,7 +164,7 @@ theorem accept_lastSeq_mono {s s' : State} {M : Bytes} {a : Accepted}
 
 theorem trace_seq_above (S : Bytes) : ∀ (Ms : List (Nat × Bytes)) (s : State) (q : Nat),
     (∃ r, s.peers S = some r ∧ q ≤ r.lastSequence) →
-    ∀ b ∈ (runTrace C s Ms).2, b.inner.sender = S → q < b.inner.sequence
+    ∀ b ∈ (runTrace C rl s Ms).2, b.inner.sender = S → q < b.inner.sequence
   | [], s, q, _, b, hb, _ => by simp [runTrace] at hb
   | (now, M) :: Ms, s, q, hq, b, hb, hS => by
     simp only [runTrace] at hb
@@ -187,7 +187,7 @@ theorem trace_seq_above (S : Bytes) : ∀ (Ms : List (Nat × Bytes)) (s : State)
 /-- T3(b): along any trace, the accepted sequence numbers of each sender are
     strictly increasing. -/
 theorem T3_sequences_increasing : ∀ (s : State) (Ms : List (Nat × Bytes)),
-    (runTrace C s Ms).2.Pairwise
+    (runTrace C rl s Ms).2.Pairwise
       (fun a b => a.inner.sender = b.inner.sender → a.inner.sequence < b.inner.sequence)
   | s, [] => by simp [runTrace]
   | s, (now, M) :: Ms => by
@@ -208,8 +208,8 @@ theorem T3_sequences_increasing : ∀ (s : State) (Ms : List (Nat × Bytes)),
     message of the trace uses one-time prekey `k`. -/
 theorem trace_otp_absent (k : Nat) : ∀ (Ms : List (Nat × Bytes)) (s : State),
     (∀ p ∈ s.prekeys, ¬ (p.kind = 2 ∧ p.prekeyId = k)) →
-    (∀ p ∈ (runTrace C s Ms).1.prekeys, ¬ (p.kind = 2 ∧ p.prekeyId = k)) ∧
-    (∀ b ∈ (runTrace C s Ms).2, ¬ (b.body.prekeyKind = 2 ∧ b.body.prekeyId = k))
+    (∀ p ∈ (runTrace C rl s Ms).1.prekeys, ¬ (p.kind = 2 ∧ p.prekeyId = k)) ∧
+    (∀ b ∈ (runTrace C rl s Ms).2, ¬ (b.body.prekeyKind = 2 ∧ b.body.prekeyId = k))
   | [], s, h => ⟨h, by simp [runTrace]⟩
   | (now, M) :: Ms, s, h => by
     simp only [runTrace]
@@ -236,7 +236,7 @@ theorem trace_otp_absent (k : Nat) : ∀ (Ms : List (Nat × Bytes)) (s : State),
 /-- T3(c): along any trace, a one-time prekey is used by at most one accepted
     message. -/
 theorem T3_one_time_prekey_used_once : ∀ (s : State) (Ms : List (Nat × Bytes)),
-    (runTrace C s Ms).2.Pairwise
+    (runTrace C rl s Ms).2.Pairwise
       (fun a b => a.body.prekeyKind = 2 → b.body.prekeyKind = 2 →
         a.body.prekeyId ≠ b.body.prekeyId)
   | s, [] => by simp [runTrace]
@@ -259,7 +259,7 @@ theorem T3_one_time_prekey_used_once : ∀ (s : State) (Ms : List (Nat × Bytes)
     `last_sequence`. -/
 theorem T3_peer_records_persist (now : Nat) (s : State) (M : Bytes) (S : Bytes)
     (r : PeerRecord) (hr : s.peers S = some r) :
-    ∃ r', (stepState C now s M).peers S = some r' ∧ r.lastSequence ≤ r'.lastSequence := by
+    ∃ r', (stepState C rl now s M).peers S = some r' ∧ r.lastSequence ≤ r'.lastSequence := by
   unfold stepState
   split
   · rename_i s' e h
@@ -276,9 +276,9 @@ theorem T3_peer_records_persist (now : Nat) (s : State) (M : Bytes) (S : Bytes)
     used, with its `sk`, is gone), and it stays absent after any further
     sequence of received messages. -/
 theorem T7_forward_secrecy {now : Nat} {s s' : State} {M : Bytes} {a : Accepted}
-    (h : receiveDetailed C now s M = some (s', .sealed a)) (hk : a.body.prekeyKind = 2) :
+    (h : receiveDetailed C rl now s M = some (s', .sealed a)) (hk : a.body.prekeyKind = 2) :
     a.prekey ∉ s'.prekeys ∧
-    ∀ Ms : List (Nat × Bytes), ∀ p ∈ (runTrace C s' Ms).1.prekeys,
+    ∀ Ms : List (Nat × Bytes), ∀ p ∈ (runTrace C rl s' Ms).1.prekeys,
       ¬ (p.kind = 2 ∧ p.prekeyId = a.body.prekeyId) := by
   obtain ⟨hA, rfl⟩ := receive_iff.mp (receiveDetailed_sealed_iff.mp h)
   have habs : ∀ p ∈ (acceptState s a.body a.inner).prekeys,
@@ -291,7 +291,7 @@ theorem T7_forward_secrecy {now : Nat} {s s' : State} {M : Bytes} {a : Accepted}
 /-- T7 (no re-adding): no receive step, accepting or rejecting, ever adds a
     prekey (private key) to the state. -/
 theorem T7_no_readd (now : Nat) (s : State) (M : Bytes) :
-    ∀ p ∈ (stepState C now s M).prekeys, p ∈ s.prekeys :=
+    ∀ p ∈ (stepState C rl now s M).prekeys, p ∈ s.prekeys :=
   fun _ hp => (step_prekeys_sublist now s M).subset hp
 
 end Ecdp

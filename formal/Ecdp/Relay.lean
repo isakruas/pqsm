@@ -74,6 +74,15 @@ def relayFetch (now : Nat) (R : Relay) (s : Suite) (n : Bytes) : Relay × Option
     else (R.update s n { e with signedPrekey := none, oneTime := fresh }, none)
   | none => (R.update s n { e with oneTime := fresh }, none)
 
+/-- Forwarding a Sealed Message: a relay rejects any message that does not decode
+    (outer header, lengths, and in particular a Sealed Message whose
+    `body_length` is less than `37 + Nenc + Nt + 45 + Nik + Nsig`), and forwards
+    a Sealed Message unmodified towards its `receiver`. Returns (receiver, M). -/
+def relayForward (R : Relay) (M : Bytes) : Option (Bytes × Bytes) :=
+  match decodeMessage R.supported M with
+  | some ⟨_, .sealed sb⟩ => some (sb.receiver, M)
+  | _ => none
+
 /-- One message received by a relay at time `now`. Returns the new relay state
     and, for an answered Fetch, the (time, suite, node id, Bundle) sent back.
     Invalid messages (outer header, lengths, Publish kind rules, …) are

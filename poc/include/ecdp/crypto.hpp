@@ -1,0 +1,122 @@
+// Cryptographic building blocks for ECDP, on top of BoringSSL.
+// All BoringSSL objects are owned by RAII types; secret material is wiped.
+#pragma once
+
+#include <memory>
+#include <optional>
+
+#include "ecdp/bytes.hpp"
+#include "ecdp/suite.hpp"
+
+struct evp_hpke_key_st;
+struct evp_hpke_ctx_st;
+struct MLDSA65_private_key;
+
+namespace ecdp {
+
+Bytes sha256(ByteView data);
+void randomBytes(std::uint8_t* out, std::size_t n);
+
+// NodeID = SHA256("ECDP-v1-node-id" || 0x00 || uint8(Suite) || IK)
+NodeId computeNodeId(Suite s, ByteView ik);
+
+// Signing mode. kHedged is the default for every protocol use; kDeterministic
+// (ML-DSA with rnd = 0^32) exists only to produce reproducible test vectors.
+// Ed25519 (RFC 8032) is deterministic by construction.
+enum class SignMode { kHedged, kDeterministic };
+
+inline constexpr std::string_view kMlDsaContext = "ECDP-v1";
+
+// Long-term identity key pair of a node for one suite ("Signatures").
+class Identity {
+ public:
+  // Fresh random identity.
+  static Identity generate(Suite s);
+  // Deterministic identity: Ed25519 from a 32-byte RFC 8032 private key
+  // (seed) and, for suite 0x02, ML-DSA-65 from a 32-byte FIPS 204 seed xi.
+  static Identity fromSeeds(Suite s, ByteView ed25519_seed, ByteView mldsa_seed);
+
+  Identity(Identity&&) noexcept;
+  Identity& operator=(Identity&&) noexcept;
+  Identity(const Identity&) = delete;
+  Identity& operator=(const Identity&) = delete;
+  ~Identity();
+
+  Suite suite() const { return suite_; }
+  // Encoded identity public key IK (Nik bytes): ed25519_pk, or
+  // mldsa_pk || ed25519_pk.
+  const Bytes& publicKey() const { return pk_; }
+  // Sign(sk, msg): Ed25519 signature, or ML-DSA(ctx="ECDP-v1") || Ed25519.
+  Bytes sign(ByteView msg, SignMode mode = SignMode::kHedged) const;
+
+ private:
+  struct MlDsaDeleter {
+    void operator()(MLDSA65_private_key* k) const noexcept;
+  };
+  Identity() = default;
+  Suite suite_ = Suite::kEd25519_XWing;
+  SecretBytes ed25519_sk_;  // 64 bytes: seed || public key (BoringSSL format)
+  std::unique_ptr<MLDSA65_private_key, MlDsaDeleter> mldsa_sk_;
+  Bytes pk_;
+};
+
+// Verify(pk, msg, sig) for the suite; for 0x02 both components must verify.
+// Length mismatches return false.
+bool verify(Suite s, ByteView ik, ByteView msg, ByteView sig);
+
+// An HPKE KEM key pair of the suite's KEM (X-Wing = MLKEM768-X25519).
+class KemKeyPair {
+ public:
+  static KemKeyPair generate();              // GenerateKeyPair()
+  static KemKeyPair derive(ByteView ikm);    // DeriveKeyPair(ikm), draft-ietf-hpke-pq
+  static KemKeyPair fromPrivate(ByteView sk); // DeserializePrivateKey (32-byte seed)
+  KemKeyPair(KemKeyPair&&) noexcept;
+  KemKeyPair& operator=(KemKeyPair&&) noexcept;
+  KemKeyPair(const KemKeyPair&) = delete;
+  KemKeyPair& operator=(const KemKeyPair&) = delete;
+  ~KemKeyPair();
+
+  Bytes publicKey() const;          // SerializePublicKey, Npk bytes
+  SecretBytes privateKey() const;   // SerializePrivateKey, 32 bytes
+  const evp_hpke_key_st* get() const { return key_; }
+
+ private:
+  KemKeyPair();
+  evp_hpke_key_st* key_ = nullptr;
+};
+
+// "prekey_pk is a valid public key for the KEM": the length is Npk and the
+// ML-KEM-768 encapsulation key passes the FIPS 203 modulus check (the X25519
+// part is any 32-byte string). See README for why this is stricter than the
+// identity DeserializePublicKey of draft-ietf-hpke-pq.
+bool validKemPublicKey(ByteView pk);
+
+// HPKE base-mode sender context; Seal may be called exactly once.
+class HpkeSender {
+ public:
+  // SetupBaseS(pkR, info). `test_seed` (64 bytes: ML-KEM m || X25519 ephemeral
+  // secret) makes the encapsulation deterministic; vectors only.
+  static std::optional<HpkeSender> setup(ByteView pkR, ByteView info,
+                                         std::optional<ByteView> test_seed = std::nullopt);
+  HpkeSender(HpkeSender&&) noexcept;
+  HpkeSender& operator=(HpkeSender&&) noexcept;
+  HpkeSender(const HpkeSender&) = delete;
+  HpkeSender& operator=(const HpkeSender&) = delete;
+  ~HpkeSender();
+
+  const Bytes& enc() const { return enc_; }
+  // The context's Seal; throws std::logic_error on a second call.
+  Bytes seal(ByteView aad, ByteView pt);
+
+ private:
+  HpkeSender();
+  evp_hpke_ctx_st* ctx_ = nullptr;
+  Bytes enc_;
+  bool used_ = false;
+};
+
+// OpenBase(enc, skR, info, aad, ct); nullopt on any failure.
+std::optional<SecretBytes> openBase(const KemKeyPair& skR, ByteView enc, ByteView info, ByteView aad,
+                                    ByteView ct);
+
+}  // namespace ecdp

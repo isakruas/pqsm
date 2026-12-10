@@ -13,4 +13,5 @@ import Ecdp.Theorems.Completeness
 import Ecdp.Theorems.NonVacuity
 import Ecdp.Theorems.Auth
 import Ecdp.Theorems.Prekeys
+import Ecdp.Theorems.Sender
 import Ecdp.Axioms

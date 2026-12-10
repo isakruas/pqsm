@@ -1,0 +1,14 @@
+// Deterministic ML-DSA-65 signing (FIPS 204 Algorithm 2 with rnd = 0^32).
+// Used ONLY to generate reproducible test vectors. BoringSSL's public API
+// offers hedged signing only, so this calls its exported internal
+// BCM_mldsa65_sign_internal() (crypto/fipsmodule/bcm_interface.h).
+#pragma once
+
+#include "ecdp/bytes.hpp"
+
+struct MLDSA65_private_key;
+
+namespace ecdp::detail {
+int mldsa65SignDeterministic(std::uint8_t* out_sig, const MLDSA65_private_key* sk, ByteView msg,
+                             ByteView ctx);
+}

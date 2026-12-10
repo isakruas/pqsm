@@ -53,6 +53,27 @@ theorem T8_prekey_authenticity {C : Crypto} {signedBy : Suite → Bytes → Byte
   · exact key _ hsp
   · exact key _ (hotp r hr).1
 
+/-- T8 (lifetimes, spec "Prekey Records"). A Bundle accepted by
+    `validateBundle` at time `now` has a signed prekey with
+    `now < not_after ≤ now + 2592000` and a one-time prekey (if any) with
+    `now < not_after`, and all its prekey keys pass `validPublicKey`. -/
+theorem T8_bundle_lifetimes {C : Crypto} {now : Nat} {N : Bytes} {X : Suite} {M : Bytes}
+    {b : BundleBody} (h : validateBundle C now N X M = some b) :
+    now < b.signedPrekey.notAfter ∧ b.signedPrekey.notAfter ≤ now + maxSignedLifetime ∧
+    C.validPublicKey X b.signedPrekey.prekeyPk = true ∧
+    ∀ r, b.oneTimePrekey = some r → now < r.notAfter ∧ C.validPublicKey X r.prekeyPk = true := by
+  obtain ⟨-, hsp, hk, hotp⟩ := validateBundle_some h
+  simp only [validRecord, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq,
+    bne_iff_ne, ne_eq] at hsp
+  refine ⟨hsp.1.1.1.2, ?_, hsp.1.2, ?_⟩
+  · rcases hsp.1.1.2 with h1 | h1
+    · exact absurd hk h1
+    · exact h1
+  · intro r hr
+    have := (hotp r hr).1
+    simp only [validRecord, Bool.and_eq_true, decide_eq_true_eq] at this
+    exact ⟨this.1.1.1.2, this.1.2⟩
+
 /-- T8 (prekey authenticity, unique holder). Additionally under
     `NodeIdInjective`: for EVERY identity key whose hash is `N`, its holder
     signed the accepted prekeys (there is only one such key).
@@ -75,9 +96,9 @@ theorem T8_prekey_authenticity_unique {C : Crypto} {signedBy : Suite → Bytes �
     only if it passes `validateBundle` for `N`; hence, under unforgeability, its
     prekeys were signed by the holder of the identity key hashing to `N`.
     Hypothesis: `Unforgeable` (for the last conjunct only). -/
-theorem T8_bundle_answers_fetch {C : Crypto} {signedBy : Suite → Bytes → Bytes → Prop}
+theorem T8_bundle_answers_fetch {C : Crypto} {signedBy : Suite → Bytes → Bytes → Prop} {rl : RateLimit}
     (hUF : Unforgeable C signedBy) {now : Nat} {s s' : State} {M N : Bytes} {b : BundleBody}
-    (h : receiveDetailed C now s M = some (s', .bundle N b)) :
+    (h : receiveDetailed C rl now s M = some (s', .bundle N b)) :
     N ∈ s.pendingFetches ∧ s'.pendingFetches = s.pendingFetches.erase N ∧
     validateBundle C now N s.suite M = some b ∧
     nodeId C s.suite b.ik = N ∧
@@ -86,8 +107,8 @@ theorem T8_bundle_answers_fetch {C : Crypto} {signedBy : Suite → Bytes → Byt
   obtain ⟨rfl, hN, hv⟩ := processBundle_some (receiveDetailed_bundle h)
   exact ⟨hN, rfl, hv, T8_prekey_authenticity hUF hv⟩
 
-theorem receiveDetailed_bundle_header {C : Crypto} {now : Nat} {s s' : State} {M N : Bytes}
-    {b : BundleBody} (h : receiveDetailed C now s M = some (s', .bundle N b)) :
+theorem receiveDetailed_bundle_header {C : Crypto} {rl : RateLimit} {now : Nat} {s s' : State} {M N : Bytes}
+    {b : BundleBody} (h : receiveDetailed C rl now s M = some (s', .bundle N b)) :
     ∃ hd body, 8 ≤ M.length ∧ (headerCodec (· == s.suite)).dec M = some (hd, body) ∧
       body.length = hd.bodyLength ∧ hd.type = .bundle := by
   unfold receiveDetailed at h
@@ -105,22 +126,22 @@ theorem receiveDetailed_bundle_header {C : Crypto} {now : Nat} {s s' : State} {M
           exact ⟨hd, body, by omega, hh, by omega, ht⟩
         · split at h
           · cases h
-          · cases hr : receiveSealedDetailed C s M <;> rw [hr] at h <;> simp at h
+          · cases hr : receiveSealedDetailed C rl now s M <;> rw [hr] at h <;> simp at h
 
-/-- T8 (node, "has not yet seen answered"). If the Fetch for `N` was outstanding
-    only once, the same Bundle is rejected when received again (at any time). -/
-theorem T8_bundle_replay_rejected {C : Crypto} {now : Nat} {s s' : State} {M N : Bytes}
-    {b : BundleBody} (h : receiveDetailed C now s M = some (s', .bundle N b))
-    (hOnce : N ∉ s.pendingFetches.erase N) (now' : Nat) :
-    receiveDetailed C now' s' M = none := by
+/-- A Bundle that was accepted for `N` is rejected by any node state of the same
+    suite in which no Fetch for `N` is outstanding. -/
+theorem bundle_rejected_unless_pending {C : Crypto} {rl : RateLimit} {now : Nat} {s s' : State} {M N : Bytes}
+    {b : BundleBody} (h : receiveDetailed C rl now s M = some (s', .bundle N b))
+    (t : State) (hts : t.suite = s.suite) (hN : N ∉ t.pendingFetches) (now' : Nat) :
+    receiveDetailed C rl now' t M = none := by
   obtain ⟨hd, body, h8, hh, hl, ht⟩ := receiveDetailed_bundle_header h
   have hp := receiveDetailed_bundle h
-  obtain ⟨rfl, -, -⟩ := processBundle_some hp
-  -- the second processBundle fails: N is no longer outstanding
-  have hp2 : processBundle C now' { s with pendingFetches := s.pendingFetches.erase N } M = none := by
+  obtain ⟨-, -, -⟩ := processBundle_some hp
+  have hp2 : processBundle C now' t M = none := by
     unfold processBundle at hp ⊢
     simp only [bind, Option.bind_eq_some_iff] at hp
     obtain ⟨msg, hmsg, hp⟩ := hp
+    rw [hts]
     simp only [bind, hmsg, Option.bind_some]
     split at hp
     · rename_i bb hbb
@@ -129,14 +150,67 @@ theorem T8_bundle_replay_rejected {C : Crypto} {now : Nat} {s s' : State} {M N :
       obtain ⟨-, -, -, -, -, hNN, -⟩ := hp
       subst hNN
       simp [check]
-      intro hm; exact absurd hm hOnce
+      intro hm; exact absurd hm hN
     · cases hp
   unfold receiveDetailed
   have h8' : ¬ M.length < 8 := by omega
   simp only [h8', ↓reduceIte]
-  rw [show (headerCodec (· == ({ s with pendingFetches := s.pendingFetches.erase N } : State).suite))
-      = headerCodec (· == s.suite) from rfl, hh]
+  rw [hts, hh]
   simp only [hl, ne_eq, not_true_eq_false, ↓reduceIte, ht, hp2, Option.map_none]
+
+/-- T8 (node, "until a Bundle answering it is accepted"). If the Fetch for `N`
+    was outstanding only once, the same Bundle is rejected when received again
+    (at any time). -/
+theorem T8_bundle_replay_rejected {C : Crypto} {rl : RateLimit} {now : Nat} {s s' : State} {M N : Bytes}
+    {b : BundleBody} (h : receiveDetailed C rl now s M = some (s', .bundle N b))
+    (hOnce : N ∉ s.pendingFetches.erase N) (now' : Nat) :
+    receiveDetailed C rl now' s' M = none := by
+  obtain ⟨rfl, -, -⟩ := processBundle_some (receiveDetailed_bundle h)
+  exact bundle_rejected_unless_pending h
+    ({ s with pendingFetches := s.pendingFetches.erase N } : State) rfl hOnce now'
+
+/-- T8 (node, local timeout). After the node drops the outstanding Fetch for
+    `N` (`dropFetch`), and no other Fetch for `N` is outstanding, no Bundle
+    answering `N` is accepted. -/
+theorem T8_bundle_after_timeout {C : Crypto} {rl : RateLimit} (s : State) (N : Bytes)
+    (hOnce : N ∉ (dropFetch s N).pendingFetches) (now : Nat) (M : Bytes) (t' : State)
+    (b : BundleBody) : receiveDetailed C rl now (dropFetch s N) M ≠ some (t', .bundle N b) := by
+  intro h
+  exact hOnce (processBundle_some (receiveDetailed_bundle h)).2.1
+
+/-- T8 (node, timeouts after acceptance). A replayed Bundle stays rejected after
+    any sequence of local timeouts. -/
+theorem T8_bundle_replay_rejected_after_timeouts {C : Crypto} {rl : RateLimit} {now : Nat} {s s' : State}
+    {M N : Bytes} {b : BundleBody} (h : receiveDetailed C rl now s M = some (s', .bundle N b))
+    (hOnce : N ∉ s.pendingFetches.erase N) (drops : List Bytes) (now' : Nat) :
+    receiveDetailed C rl now' (drops.foldl dropFetch s') M = none := by
+  obtain ⟨rfl, -, -⟩ := processBundle_some (receiveDetailed_bundle h)
+  have key : ∀ (ds : List Bytes) (t : State), t.suite = s.suite →
+      N ∉ t.pendingFetches → (ds.foldl dropFetch t).suite = s.suite ∧
+        N ∉ (ds.foldl dropFetch t).pendingFetches := by
+    intro ds
+    induction ds with
+    | nil => intro t h1 h2; exact ⟨h1, h2⟩
+    | cons d ds ih =>
+      intro t h1 h2
+      exact ih (dropFetch t d) h1 (fun hm => h2 ((List.erase_sublist).subset hm))
+  obtain ⟨k1, k2⟩ := key drops ({ s with pendingFetches := s.pendingFetches.erase N } : State)
+    rfl hOnce
+  exact bundle_rejected_unless_pending h _ k1 k2 now'
+
+/-- T8 (relay forwarding, spec "Relay Behavior"). A relay forwards only Sealed
+    Messages that decode, unmodified, towards their `receiver`; in particular
+    it rejects one whose `body_length` is below `37 + Nenc + Nt + 45 + Nik + Nsig`. -/
+theorem T8_relay_forward (R : Relay) (M dst M' : Bytes) (hf : relayForward R M = some (dst, M')) :
+    M' = M ∧ ∃ h sb, decodeMessage R.supported M = some ⟨h, .sealed sb⟩ ∧
+      dst = sb.receiver ∧ minSealedBodyLength h.suite ≤ h.bodyLength := by
+  unfold relayForward at hf
+  split at hf
+  · rename_i h sb hd
+    simp only [Option.some.injEq, Prod.mk.injEq] at hf
+    obtain ⟨rfl, rfl⟩ := hf
+    exact ⟨rfl, h, sb, hd, rfl, (T1_sealed_body_length _ _ _ _ hd).1⟩
+  · cases hf
 
 /-! ## Relay: a one-time prekey is never in two Bundles -/
 

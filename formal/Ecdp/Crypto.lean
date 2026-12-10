@@ -30,8 +30,11 @@ structure Crypto where
   verify : Suite → Bytes → Bytes → Bytes → Bool
   /-- KEM `GenerateKeyPair` from randomness: returns `(sk, pk)` (pk serialized). -/
   kemKeyGen : Suite → Bytes → Bytes × Bytes
-  /-- `DeserializePublicKey` succeeds. -/
-  kemPkValid : Suite → Bytes → Bool
+  /-- "`prekey_pk` is a valid public key for the KEM" (spec "Prekey Records"):
+      `Npk` bytes long, ML-KEM encapsulation key passes FIPS 203 §7.2, and the
+      traditional component is valid (any 32 bytes for X25519; an uncompressed
+      on-curve point other than infinity for P-256/P-384). Kept abstract. -/
+  validPublicKey : Suite → Bytes → Bool
   /-- HPKE `SetupBaseS(pkR, info)` with randomness: returns `(enc, context)`. -/
   setupBaseS : Suite → Bytes → Bytes → Bytes → Bytes × Bytes
   /-- `context.Seal(aad, pt)` (single use). -/
@@ -54,7 +57,7 @@ structure Correct (C : Crypto) : Prop where
   verify_sign : ∀ s r m,
     C.verify s (C.sigKeyGen s r).2 m (C.sign s (C.sigKeyGen s r).1 m) = true
   pk_length : ∀ s r, (C.kemKeyGen s r).2.length = Npk s
-  pk_valid : ∀ s r, C.kemPkValid s (C.kemKeyGen s r).2 = true
+  pk_valid : ∀ s r, C.validPublicKey s (C.kemKeyGen s r).2 = true
   enc_length : ∀ s pk info r, (C.setupBaseS s pk info r).1.length = Nenc s
   seal_length : ∀ s ctx aad pt, (C.ctxSeal s ctx aad pt).length = pt.length + Nt s
   open_seal : ∀ s r info rand aad pt,

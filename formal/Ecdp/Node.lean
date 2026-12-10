@@ -37,6 +37,11 @@ structure State where
   /-- Node Identifiers of the Fetches this node sent (for this suite) whose
       answer it has not yet seen ("Processing a Bundle") -/
   pendingFetches : List Bytes
+  /-- one-time prekeys this node has encrypted a message to, as
+      (suite, recipient Node Identifier, prekey_id, not_after)
+      ("Sending a Sealed Message"; `not_after` is kept so that the entry may be
+      forgotten after it) -/
+  usedOneTime : List (Suite × Bytes × Nat × Nat)
 
 def State.ownId (C : Crypto) (s : State) : Bytes := nodeId C s.suite s.ikPk
 
@@ -108,10 +113,15 @@ def acceptState (s : State) (sb : SealedBody) (m : InnerMessage) : State :=
   { s with prekeys := deleteOneTime s.prekeys sb.prekeyKind sb.prekeyId
            peers := updatePeers s.peers m.sender m.senderIk m.sequence }
 
+/-- The node's limit on the rate of creation of new peer records (step 11),
+    an implementation choice: `rl s now = true` means the limit is exceeded in
+    state `s` at time `now`. -/
+abbrev RateLimit := State → Nat → Bool
+
 /-- "Receiving a Sealed Message", steps 1–12 in order, for the Sealed branch of
     step 2 (`type` = 0x01). `none` = reject. The Bundle branch of step 2 is
     `processBundle`; the dispatch is `receiveDetailed`. -/
-def receiveSealedDetailed (C : Crypto) (s : State) (M : Bytes) :
+def receiveSealedDetailed (C : Crypto) (rl : RateLimit) (now : Nat) (s : State) (M : Bytes) :
     Option (State × Accepted) := do
   -- Step 1: at least 8 bytes and valid Outer Header (version, type, suite
   -- supported, flags, total length = 8 + body_length).
@@ -144,12 +154,15 @@ def receiveSealedDetailed (C : Crypto) (s : State) (M : Bytes) :
   check (seqFresh s.peers m)
   -- Step 11: Acknowledgment status.
   check (ackStatusOk m)
+  -- Step 11 (cont.): rate limit on the creation of new peer records.
+  check ((s.peers m.sender).isSome || !rl s now)
   -- Step 12: accept.
   pure (acceptState s sb m, ⟨h, body, sb, eh, pk, pt, m⟩)
 
 /-- The Sealed branch with only the delivery as output. -/
-def receiveSealed (C : Crypto) (s : State) (M : Bytes) : Option (State × Delivery) :=
-  (receiveSealedDetailed C s M).map (fun p => (p.1, p.2.delivery))
+def receiveSealed (C : Crypto) (rl : RateLimit) (now : Nat) (s : State) (M : Bytes) :
+    Option (State × Delivery) :=
+  (receiveSealedDetailed C rl now s M).map (fun p => (p.1, p.2.delivery))
 
 /-! ## Honest sender -/
 
@@ -193,9 +206,16 @@ def buildSealed (C : Crypto) (snd : State) (receiver : Bytes) (kind id : Nat)
 
 /-! ## Bundles -/
 
-/-- A Prekey Record is valid for `ik`/`nid` (spec "Prekey Records"). -/
+/-- 30 days, the bound on a signed prekey's `not_after`. -/
+def maxSignedLifetime : Nat := 2592000
+
+/-- A Prekey Record is valid for `ik`/`nid` (spec "Prekey Records"): kind 0x01
+    or 0x02, `not_after > now`, `not_after ≤ now + 2592000` for kind 0x01, a
+    valid KEM public key, and a verifying signature. -/
 def validRecord (C : Crypto) (now : Nat) (s : Suite) (ik nid : Bytes) (r : PrekeyRecord) : Bool :=
-  (r.kind == 1 || r.kind == 2) && decide (now < r.notAfter) && C.kemPkValid s r.prekeyPk
+  (r.kind == 1 || r.kind == 2) && decide (now < r.notAfter)
+    && (r.kind != 1 || decide (r.notAfter ≤ now + maxSignedLifetime))
+    && C.validPublicKey s r.prekeyPk
     && C.verify s ik (prekeySignedData s nid r) r.signature
 
 /-- "Processing a Bundle": a Bundle received in answer to a Fetch for `N`, `X`. -/
@@ -237,7 +257,7 @@ inductive Event
     Message", with the step-2 dispatch): steps 1 and 2, then the Bundle branch
     (`processBundle`) for type 0x04, rejection for any other type except 0x01,
     and steps 3–12 (`receiveSealedDetailed`) for type 0x01. `none` = reject. -/
-def receiveDetailed (C : Crypto) (now : Nat) (s : State) (M : Bytes) :
+def receiveDetailed (C : Crypto) (rl : RateLimit) (now : Nat) (s : State) (M : Bytes) :
     Option (State × Event) :=
   -- Step 1
   if M.length < 8 then none else
@@ -249,7 +269,7 @@ def receiveDetailed (C : Crypto) (now : Nat) (s : State) (M : Bytes) :
     else if h.type = .bundle then
       (processBundle C now s M).map fun r => (r.1, .bundle r.2.1 r.2.2)
     else if h.type ≠ .sealed then none
-    else (receiveSealedDetailed C s M).map fun p => (p.1, .sealed p.2)
+    else (receiveSealedDetailed C rl now s M).map fun p => (p.1, .sealed p.2)
 
 /-- What is delivered to the application (or the accepted Bundle). -/
 inductive Outcome
@@ -261,12 +281,13 @@ def Event.outcome : Event → Outcome
   | .bundle N b => .bundle N b
 
 /-- `receive : State → Bytes → Option (State × Outcome)` (`none` = reject). -/
-def receive (C : Crypto) (now : Nat) (s : State) (M : Bytes) : Option (State × Outcome) :=
-  (receiveDetailed C now s M).map fun p => (p.1, p.2.outcome)
+def receive (C : Crypto) (rl : RateLimit) (now : Nat) (s : State) (M : Bytes) :
+    Option (State × Outcome) :=
+  (receiveDetailed C rl now s M).map fun p => (p.1, p.2.outcome)
 
 /-- The state after processing `M` (unchanged on rejection). -/
-def stepState (C : Crypto) (now : Nat) (s : State) (M : Bytes) : State :=
-  match receiveDetailed C now s M with
+def stepState (C : Crypto) (rl : RateLimit) (now : Nat) (s : State) (M : Bytes) : State :=
+  match receiveDetailed C rl now s M with
   | some (s', _) => s'
   | none => s
 
@@ -275,14 +296,55 @@ def sendFetch (s : State) (N : Bytes) : State × Bytes :=
   ({ s with pendingFetches := N :: s.pendingFetches },
    encodeMessage ⟨⟨0x01, .fetch, s.suite, 0x00, 32⟩, .fetch ⟨N⟩⟩)
 
-/-- "Sending a Sealed Message", step 2: the one-time prekey if present. -/
-def selectPrekey (b : BundleBody) : PrekeyRecord := b.oneTimePrekey.getD b.signedPrekey
+/-- A node MAY consider a Fetch no longer outstanding after a local timeout. -/
+def dropFetch (s : State) (N : Bytes) : State :=
+  { s with pendingFetches := s.pendingFetches.erase N }
 
-/-- "Sending a Sealed Message": build from a validated Bundle of node `N`,
-    using the one-time prekey if present and the signed prekey otherwise. -/
+/-- Has the sender already encrypted a message to one-time prekey
+    (suite, recipient `N`, `id`)? -/
+def State.usedOTP (snd : State) (N : Bytes) (id : Nat) : Bool :=
+  snd.usedOneTime.any fun e => e.1 == snd.suite && e.2.1 == N && e.2.2.1 == id
+
+/-- "Sending a Sealed Message", step 2: the one-time prekey of the Bundle if
+    there is one and the sender has not already encrypted a message to it, and
+    the signed prekey otherwise. -/
+def selectPrekey (snd : State) (N : Bytes) (b : BundleBody) : PrekeyRecord :=
+  match b.oneTimePrekey with
+  | some o => if snd.usedOTP N o.prekeyId then b.signedPrekey else o
+  | none => b.signedPrekey
+
+/-- "Sending a Sealed Message": build from a (validated) Bundle of node `N`,
+    remembering the one-time prekey used, if any. -/
 def sendFromBundle (C : Crypto) (snd : State) (N : Bytes) (b : BundleBody) (ctype : Nat)
     (content rand : Bytes) : State × Bytes :=
-  let r := selectPrekey b
-  buildSealed C snd N r.kind r.prekeyId r.prekeyPk ctype content rand
+  let r := selectPrekey snd N b
+  let out := buildSealed C snd N r.kind r.prekeyId r.prekeyPk ctype content rand
+  ({ out.1 with usedOneTime :=
+      if r.kind = 2 then (snd.suite, N, r.prekeyId, r.notAfter) :: snd.usedOneTime
+      else snd.usedOneTime }, out.2)
+
+/-- The sender MAY forget an entry after the prekey's `not_after`. -/
+def forgetExpired (snd : State) (now : Nat) : State :=
+  { snd with usedOneTime := snd.usedOneTime.filter fun e => decide (now ≤ e.2.2.2) }
+
+/-- Sender-side events. -/
+inductive SendEvent
+  | send (now : Nat) (N : Bytes) (b : BundleBody) (ctype : Nat) (content rand : Bytes)
+  | forget (now : Nat)
+
+def SendEvent.time : SendEvent → Nat
+  | .send now .. => now
+  | .forget now => now
+
+/-- Run a sender over events; logs, per message, (time, suite, recipient, prekey
+    record it was encrypted to). -/
+def sendRun (C : Crypto) : State → List SendEvent →
+    State × List (Nat × Suite × Bytes × PrekeyRecord)
+  | s, [] => (s, [])
+  | s, .send now N b ct c rnd :: rest =>
+    let r := selectPrekey s N b
+    let t := sendRun C (sendFromBundle C s N b ct c rnd).1 rest
+    (t.1, (now, s.suite, N, r) :: t.2)
+  | s, .forget now :: rest => sendRun C (forgetExpired s now) rest
 
 end Ecdp

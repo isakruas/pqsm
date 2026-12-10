@@ -36,6 +36,15 @@ normative:
   RFC8174:
   RFC8032:
   RFC9180:
+  I-D.ietf-hpke-hpke:
+  FIPS203:
+    title: "Module-Lattice-Based Key-Encapsulation Mechanism Standard"
+    target: https://doi.org/10.6028/NIST.FIPS.203
+    author:
+      org: National Institute of Standards and Technology
+    date: 2024-08
+    seriesinfo:
+      FIPS: "203"
   I-D.ietf-hpke-pq:
   FIPS180-4:
     title: "Secure Hash Standard (SHS)"
@@ -57,7 +66,6 @@ normative:
 informative:
   RFC8126:
   RFC9420:
-  I-D.ietf-hpke-hpke:
   RFC10073:
   PQXDH:
     title: "The PQXDH Key Agreement Protocol"
@@ -219,9 +227,11 @@ communicate only through a suite that both support.
 
 Ed25519 (suites 0x01 and 0x03):
 : `Sign` is Ed25519 signing {{RFC8032}}, Section 5.1.6. `Verify` is
-  Ed25519 verification {{RFC8032}}, Section 5.1.7, which rejects
-  signatures whose `S` is not less than the group order; this makes
-  signatures non-malleable. Public keys are 32 bytes and signatures
+  Ed25519 verification {{RFC8032}}, Section 5.1.7, using the
+  cofactorless equation `[S]B = R + [k]A'`, and rejecting signatures
+  whose `S` is not less than the group order; this makes signatures
+  non-malleable and makes all implementations agree on which
+  signatures are valid. Public keys are 32 bytes and signatures
   64 bytes.
 
 ML-DSA-65 + Ed25519 (suite 0x02), ML-DSA-87 + Ed25519 (suite 0x04):
@@ -275,9 +285,11 @@ KEM's `GenerateKeyPair` function. Each prekey has:
 
 A node has exactly one current signed prekey per suite. It SHOULD
 replace it at least every 7 days, and MUST NOT give it a `not_after`
-more than 30 days in the future. After replacing a signed prekey, a node
-SHOULD keep its private key for no more than 30 days, to receive
-messages that were in transit, and MUST then delete it.
+more than 29 days in the future; the validity rule below allows 30
+days, which leaves one day for clock differences. After replacing a
+signed prekey, a node SHOULD keep its private key for no more than 30
+days, to receive messages that were in transit, and MUST then delete
+it.
 
 A node maintains a set of one-time prekeys per suite. It deletes the
 private key of a one-time prekey when it accepts a message encrypted to
@@ -308,9 +320,18 @@ prekey_signed_data = "ECDP-v1-prekey" || 0x00 || uint8(Suite)
 
 A Prekey Record of a node with identity public key `IK` and Node
 Identifier `NodeID` is valid if and only if `kind` is 0x01 or 0x02,
-`not_after` is greater than now, `prekey_pk` is a valid public key for
-the KEM (the KEM's `DeserializePublicKey` succeeds), and
+`not_after` is greater than now, `not_after` is not greater than now
+plus 2592000 seconds (30 days) if `kind` is 0x01, `prekey_pk` is a
+valid public key for the KEM, and
 `Verify(IK, prekey_signed_data, signature)` succeeds.
+
+`prekey_pk` is a valid public key for the KEM if and only if it is
+`Npk` bytes long, its ML-KEM encapsulation key passes the check of
+{{FIPS203}}, Section 7.2, and its traditional component is a valid
+public key: any 32-byte string for X25519, and for P-256 and P-384 an
+uncompressed point on the curve other than the point at infinity.
+Checking only that the KEM's `DeserializePublicKey` succeeds is not
+sufficient, since for these KEMs it checks only the length.
 
 The size of a Prekey Record is `13 + Npk + Nsig` bytes.
 
@@ -437,9 +458,11 @@ Data (0x01):
 
 Acknowledgment (0x02):
 : `uint64 acked_sequence`, `opaque message_hash[32]` and `uint8
-  status`. `content_length` MUST be 41. `acked_sequence` is the
-  `sequence` of the acknowledged Inner Message and `message_hash` is
-  `SHA256` of the complete Sealed Message that carried it. `status` is
+  status`. `content_length` MUST be 41. An Acknowledgment answers an
+  accepted Data message or, with status Not Found, an accepted Data
+  Request. `acked_sequence` is the `sequence` of the answered Inner
+  Message and `message_hash` is `SHA256` of the complete Sealed Message
+  that carried it. `status` is
   0x00 (Success), 0x01 (Processing Error) or 0x02 (Not Found).
 
 Data Request (0x03):
@@ -487,8 +510,9 @@ struct {
 
 # Encryption {#encryption}
 
-The Inner Message is encrypted with HPKE in base mode ({{RFC9180}},
-Section 6.1) using the single-shot API, with the KEM, KDF and AEAD of
+The Inner Message is encrypted with HPKE {{I-D.ietf-hpke-hpke}} in
+base mode, which for the KDFs of this document is identical to
+{{RFC9180}}, Section 6.1, using the single-shot API, with the KEM, KDF and AEAD of
 the suite:
 
 ~~~
@@ -565,6 +589,8 @@ message and stops.
    `OpenBase` ({{encryption}}). If decryption fails, reject.
 
 7. If the plaintext is shorter than `45 + Nik + Nsig` bytes, reject.
+   (After step 3 this cannot occur with the AEADs of this document;
+   the check is kept for robustness.)
    Parse the Inner Message. If `content_type` is not 0x01, 0x02 or
    0x03, if the plaintext length is not
    `45 + Nik + content_length + Nsig`, or if `content_length` does not
@@ -581,7 +607,9 @@ message and stops.
     greater than its `last_sequence`, reject.
 
 11. If `content_type` is Acknowledgment and `status` is not 0x00, 0x01
-    or 0x02, reject.
+    or 0x02, reject. If the peer table has no record for `sender` and
+    the node's limit on the rate of creation of new peer records
+    ({{security}}) is exceeded, reject.
 
 12. Accept the message:
 
@@ -599,8 +627,9 @@ never changes the state, and each Inner Message is accepted at most once
 ({{security}}).
 
 Since a Node Identifier is the hash of the identity public key, and
-assuming that SHA-256 is collision resistant, an existing peer record always contains the same identity public key as
-any later accepted message from that peer.
+assuming that SHA-256 is collision resistant, an existing peer record
+always contains the same identity public key as any later accepted
+message from that peer.
 
 # Relays and Prekey Distribution {#bundles}
 
@@ -630,8 +659,15 @@ records; it MAY forget the `prekey_id` of a one-time prekey after its
 node does not answer.
 
 A relay forwards each Sealed Message towards the node identified by its
-`receiver`. It MAY store Sealed Messages for nodes that are offline. A
-relay MUST NOT modify a message.
+`receiver`. A relay MUST reject a Sealed Message whose `body_length` is
+less than `37 + Nenc + Nt + 45 + Nik + Nsig`. It MAY store Sealed
+Messages for nodes that are offline. A relay MUST NOT modify a message.
+
+How a node retrieves the Sealed Messages stored for it is outside the
+scope of this document. Retrieval SHOULD be authenticated, for example
+by a signature of the node's identity key over a challenge chosen by
+the relay; otherwise any party can retrieve, and thereby suppress,
+another node's messages.
 
 ## Processing a Bundle {#processing-bundle}
 
@@ -639,7 +675,8 @@ A Bundle answers the Fetch for Node Identifier
 `N = SHA256("ECDP-v1-node-id" || 0x00 || uint8(suite) || ik)` and suite
 `suite`, where `suite` and `ik` are those of the Bundle. A Fetch is
 outstanding from when the node sends it until a Bundle answering it is
-accepted; a rejected Bundle does not change this.
+accepted; a rejected Bundle does not change this. A node MAY consider
+a Fetch no longer outstanding after a local timeout.
 
 A node MUST reject a Bundle unless it answers an outstanding Fetch, its
 signed prekey is a valid Prekey Record of kind 0x01, and its one-time
@@ -652,13 +689,17 @@ To send content to node `N`, a sender:
 
 1. obtains a valid Bundle for `N`;
 
-2. selects the one-time prekey of the Bundle if there is one, and the
-   signed prekey otherwise;
+2. selects the one-time prekey of the Bundle if there is one and the
+   sender has not already encrypted a message to it, and the signed
+   prekey otherwise;
 
 3. increments its sequence counter, builds the Inner Message and
    encrypts it ({{encryption}}).
 
-A sender MUST NOT encrypt two messages to the same one-time prekey. A
+A sender MUST NOT encrypt two messages to the same one-time prekey. To
+this end, a sender remembers, for each one-time prekey it has encrypted
+a message to, the suite, the recipient's Node Identifier and the
+`prekey_id`; it MAY forget an entry after the prekey's `not_after`. A
 sender MAY reuse the signed prekey of a Bundle for several messages
 until its `not_after`.
 
@@ -668,8 +709,7 @@ until its `not_after`.
   the requested identifier, or with an Acknowledgment with status Not
   Found.
 
-* A node MAY answer an accepted Data message or Data Request with an
-  Acknowledgment. Nodes MUST NOT acknowledge an Acknowledgment, and MUST
+* A node MAY answer an accepted Data message with an Acknowledgment. Nodes MUST NOT acknowledge an Acknowledgment, and MUST
   NOT send any response to a rejected message.
 
 * To answer, a node obtains a Bundle of the sender, using the Node
@@ -683,7 +723,9 @@ datagram carries exactly one ECDP message; a message that does not fit
 in one datagram MUST be sent over a stream transport.
 
 Implementations MUST accept messages with a `body_length` up to 65535
-bytes, and MAY accept larger ones. How relays discover each other and
+bytes, and MAY accept larger ones. A node SHOULD split its one-time
+prekeys over several Publish messages so that each `body_length` is at
+most 65535. How relays discover each other and
 route messages is outside the scope of this document.
 
 # Security Considerations {#security}
@@ -752,6 +794,26 @@ prekeys so that senders fall back to the signed prekey. It cannot make
 a node accept a modified or replayed message. A relay that hands out
 the same one-time prekey twice only causes the second message to be
 rejected, since the recipient deletes the private key after the first.
+
+Because sequence numbers must strictly increase, a message that a relay
+delays past a later message from the same sender is rejected at step
+10, and the sender is not informed. If it was encrypted to a one-time
+prekey, that private key is not deleted until the prekey expires.
+Applications that need reliable delivery SHOULD agree that recipients
+acknowledge every accepted Data message, and SHOULD resend
+unacknowledged content in a new message.
+
+A node never deletes peer records, so an attacker who creates many
+identities can make it store many records. Implementations SHOULD limit
+the rate at which they create new peer records, and reject messages
+from unknown senders when the limit is exceeded (step 11 of
+{{receiving}}).
+
+Some implementations of the MLKEM768-X25519 KEM reject an encapsulated
+key whose X25519 component produces an all-zero shared secret, and
+others do not. Only a malicious sender can produce such a message; a
+receiver either rejects it at step 6 or processes it normally, and
+neither case affects the security of other messages.
 
 A recipient decrypts a Sealed Message before it can authenticate the
 sender, so an attacker can make it perform one decapsulation and one
