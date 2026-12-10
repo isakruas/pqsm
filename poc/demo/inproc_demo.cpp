@@ -5,10 +5,10 @@
 #include <stdexcept>
 #include <string>
 
-#include "ecdp/node.hpp"
-#include "ecdp/relay.hpp"
+#include "pqsm/node.hpp"
+#include "pqsm/relay.hpp"
 
-using namespace ecdp;
+using namespace pqsm;
 
 namespace {
 

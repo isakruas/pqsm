@@ -5,7 +5,7 @@
 
 #include "fixture.hpp"
 
-using namespace ecdp;
+using namespace pqsm;
 using namespace fx;
 
 TEST("replayed Sealed Message is rejected (both prekey kinds)") {

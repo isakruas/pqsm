@@ -3,9 +3,9 @@
   No cryptographic hypothesis is used. Steps are `receiveDetailed` (the full
   node receive, with the step-2 dispatch to Sealed / Bundle processing).
 -/
-import Ecdp.Trace
+import Pqsm.Trace
 
-namespace Ecdp
+namespace Pqsm
 
 variable {C : Crypto} {rl : RateLimit}
 
@@ -294,4 +294,4 @@ theorem T7_no_readd (now : Nat) (s : State) (M : Bytes) :
     ∀ p ∈ (stepState C rl now s M).prekeys, p ∈ s.prekeys :=
   fun _ hp => (step_prekeys_sublist now s M).subset hp
 
-end Ecdp
+end Pqsm

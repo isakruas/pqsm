@@ -15,9 +15,9 @@
   T1, T2, T3, T7, `T8_bundle_replay_rejected` and the relay part of T8 use no
   cryptographic hypothesis.
 -/
-import Ecdp.Format
+import Pqsm.Format
 
-namespace Ecdp
+namespace Pqsm
 
 structure Crypto where
   /-- SHA-256. -/
@@ -66,31 +66,31 @@ structure Correct (C : Crypto) : Prop where
 
 end Crypto
 
-/-- `NodeID = SHA256("ECDP-v1-node-id" || 0x00 || uint8(Suite) || IK)`. -/
+/-- `NodeID = SHA256("PQSM-v1-node-id" || 0x00 || uint8(Suite) || IK)`. -/
 def nodeIdInput (s : Suite) (ik : Bytes) : Bytes :=
-  ascii "ECDP-v1-node-id" ++ [0] ++ u8 s.toByte ++ ik
+  ascii "PQSM-v1-node-id" ++ [0] ++ u8 s.toByte ++ ik
 
 def nodeId (C : Crypto) (s : Suite) (ik : Bytes) : Bytes := C.sha256 (nodeIdInput s ik)
 
 /-- `prekey_signed_data`. -/
 def prekeySignedData (s : Suite) (nid : Bytes) (r : PrekeyRecord) : Bytes :=
-  ascii "ECDP-v1-prekey" ++ [0] ++ u8 s.toByte ++ nid ++ u8 r.kind ++ u32 r.prekeyId
+  ascii "PQSM-v1-prekey" ++ [0] ++ u8 s.toByte ++ nid ++ u8 r.kind ++ u32 r.prekeyId
     ++ u64 r.notAfter ++ r.prekeyPk
 
 /-- The part of `message_signed_data` after `EnvelopeHeader || enc`. -/
 def innerSignedPart (m : InnerMessage) : Bytes :=
   u8 m.contentType ++ m.sender ++ m.senderIk ++ u64 m.sequence ++ u32 m.contentLength ++ m.content
 
-/-- `message_signed_data = "ECDP-v1-message" || 0x00 || EnvelopeHeader || enc ||
+/-- `message_signed_data = "PQSM-v1-message" || 0x00 || EnvelopeHeader || enc ||
      uint8(content_type) || sender || sender_ik || uint64(sequence) ||
      uint32(content_length) || content`. -/
 def messageSignedData (envelopeHeader enc : Bytes) (m : InnerMessage) : Bytes :=
-  ascii "ECDP-v1-message" ++ [0] ++ envelopeHeader ++ enc ++ innerSignedPart m
+  ascii "PQSM-v1-message" ++ [0] ++ envelopeHeader ++ enc ++ innerSignedPart m
 
-/-- `info = "ECDP-v1-sealed" || 0x00 || uint8(Suite) || receiver || uint8(prekey_kind)
+/-- `info = "PQSM-v1-sealed" || 0x00 || uint8(Suite) || receiver || uint8(prekey_kind)
      || uint32(prekey_id)`. -/
 def sealedInfo (s : Suite) (receiver : Bytes) (kind id : Nat) : Bytes :=
-  ascii "ECDP-v1-sealed" ++ [0] ++ u8 s.toByte ++ receiver ++ u8 kind ++ u32 id
+  ascii "PQSM-v1-sealed" ++ [0] ++ u8 s.toByte ++ receiver ++ u8 kind ++ u32 id
 
 /-! ## Security hypotheses (used only where stated) -/
 
@@ -104,4 +104,4 @@ def Unforgeable (C : Crypto) (signedBy : Suite → Bytes → Bytes → Prop) : P
 def NodeIdInjective (C : Crypto) : Prop :=
   ∀ s ik ik', nodeId C s ik = nodeId C s ik' → ik = ik'
 
-end Ecdp
+end Pqsm

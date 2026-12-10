@@ -1,9 +1,9 @@
 // Round-trip and length-check tests for every structure and suite.
-#include "ecdp/node.hpp"
+#include "pqsm/node.hpp"
 #include "harness.hpp"
 #include "vectors.hpp"
 
-using namespace ecdp;
+using namespace pqsm;
 
 namespace {
 const std::vector<Suite> kSuites{Suite::kEd25519_XWing, Suite::kMlDsa65Ed25519_XWing};
@@ -201,7 +201,7 @@ TEST("content codecs") {
 TEST("NodeID and signed-data layouts") {
   Bytes ik(32, 0xab);
   Writer w;
-  w.str("ECDP-v1-node-id").u8(0).u8(1).raw(ik);
+  w.str("PQSM-v1-node-id").u8(0).u8(1).raw(ik);
   Bytes h = sha256(w.out);
   NodeId id = computeNodeId(Suite::kEd25519_XWing, ik);
   CHECK(Bytes(id.begin(), id.end()) == h);

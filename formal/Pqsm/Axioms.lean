@@ -1,13 +1,13 @@
 /- Axiom audit of the main theorems (output is printed during `lake build`). -/
-import Ecdp.Theorems.Parsing
-import Ecdp.Theorems.StateProps
-import Ecdp.Theorems.Completeness
-import Ecdp.Theorems.NonVacuity
-import Ecdp.Theorems.Auth
-import Ecdp.Theorems.Prekeys
-import Ecdp.Theorems.Sender
+import Pqsm.Theorems.Parsing
+import Pqsm.Theorems.StateProps
+import Pqsm.Theorems.Completeness
+import Pqsm.Theorems.NonVacuity
+import Pqsm.Theorems.Auth
+import Pqsm.Theorems.Prekeys
+import Pqsm.Theorems.Sender
 
-open Ecdp
+open Pqsm
 
 -- T1
 #print axioms T1_message_decode_encode

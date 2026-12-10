@@ -1,9 +1,9 @@
 ---
-title: "ECDP: Elliptic Curve Data Protocol"
-abbrev: "ECDP"
+title: "PQSM: Post-Quantum Sealed Messaging"
+abbrev: "PQSM"
 category: info
 
-docname: draft-ruas-cfrg-ecdp-latest
+docname: draft-ruas-cfrg-pqsm-latest
 submissiontype: IRTF
 number:
 date:
@@ -21,8 +21,8 @@ venue:
   type: "Research Group"
   mail: "cfrg@ietf.org"
   arch: "https://mailarchive.ietf.org/arch/browse/cfrg"
-  github: "isakruas/ecdp"
-  latest: "https://isakruas.github.io/ecdp/draft-ruas-cfrg-ecdp.html"
+  github: "isakruas/pqsm"
+  latest: "https://isakruas.github.io/pqsm/draft-ruas-cfrg-pqsm.html"
 
 author:
   -
@@ -76,13 +76,13 @@ informative:
 
 --- abstract
 
-This document specifies the Elliptic Curve Data Protocol (ECDP), an
+This document specifies Post-Quantum Sealed Messaging (PQSM), an
 asynchronous message protocol for peer-to-peer networks in which nodes
-exchange messages through untrusted relays. Each ECDP message is
+exchange messages through untrusted relays. Each PQSM message is
 self-contained: it is encrypted with hybrid post-quantum HPKE to a
 single-use prekey of the recipient, signed by the sender inside the
 encryption so that relays do not learn the sender, and protected against
-replay by a signed sequence number. ECDP provides forward secrecy per
+replay by a signed sequence number. PQSM provides forward secrecy per
 message, confidentiality against quantum-capable attackers who record
 traffic today, and optional post-quantum authentication, using only
 algorithms specified by the IETF and NIST.
@@ -98,9 +98,9 @@ on the relays, and they increasingly need protection against attackers
 who record traffic today in order to decrypt it with a quantum computer
 later.
 
-ECDP addresses this setting with self-contained messages: no session is
+PQSM addresses this setting with self-contained messages: no session is
 established, and each message can be decrypted and authenticated on its
-own. ECDP combines the following existing techniques:
+own. PQSM combines the following existing techniques:
 
 * Hybrid post-quantum key encapsulation, through the HPKE KEMs of
   {{I-D.ietf-hpke-pq}}, which remain secure as long as either the
@@ -117,7 +117,7 @@ own. ECDP combines the following existing techniques:
 * Ed25519 {{RFC8032}} signatures, optionally combined with ML-DSA
   {{FIPS204}} for post-quantum authentication.
 
-ECDP does not define any new cryptographic primitive. Unlike
+PQSM does not define any new cryptographic primitive. Unlike
 session-based protocols such as MLS {{RFC9420}}, it keeps no state
 shared between sender and recipient other than a sequence number, and
 therefore does not provide post-compromise security
@@ -138,7 +138,7 @@ The following notation is used:
 
 * `ZERO_ID` is the byte string of 32 zero bytes.
 
-* String literals in double quotes, such as `"ECDP-v1-node-id"`, denote
+* String literals in double quotes, such as `"PQSM-v1-node-id"`, denote
   their ASCII encoding, without any terminating byte.
 
 * In structures, `T name[n]` denotes `n` consecutive values of type `T`
@@ -192,7 +192,7 @@ identified by a one-byte Suite value.
 | 0x02 | ML-DSA-65 + Ed25519 | MLKEM768-X25519 (0x647A) | HKDF-SHA256 (0x0001) | ChaCha20Poly1305 (0x0003) | SHOULD |
 | 0x03 | Ed25519 | MLKEM768-P256 (0x0050) | HKDF-SHA256 (0x0001) | AES-256-GCM (0x0002) | MAY |
 | 0x04 | ML-DSA-87 + Ed25519 | MLKEM1024-P384 (0x0051) | HKDF-SHA384 (0x0002) | AES-256-GCM (0x0002) | MAY |
-{: #suite-table title="ECDP Suites"}
+{: #suite-table title="PQSM Suites"}
 
 The KEMs are specified in {{I-D.ietf-hpke-pq}}; the KDFs and AEADs in
 {{RFC9180}}. Signature algorithms are specified in {{signatures}}.
@@ -240,12 +240,12 @@ ML-DSA-65 + Ed25519 (suite 0x02), ML-DSA-87 + Ed25519 (suite 0x04):
   public key is `mldsa_pk || ed25519_pk`. `Sign(sk, msg)` is
   `ML-DSA.Sign(mldsa_sk, msg, ctx) || Ed25519.Sign(ed25519_sk, msg)`,
   where ML-DSA is used in its pure form ({{FIPS204}}, Algorithm 2) with
-  the context string `ctx = "ECDP-v1"`. `Verify` succeeds if and only
+  the context string `ctx = "PQSM-v1"`. `Verify` succeeds if and only
   if both component signatures are valid. ML-DSA-65 public keys and
   signatures are 1952 and 3309 bytes; ML-DSA-87 public keys and
   signatures are 2592 and 4627 bytes.
 
-Every message signed in ECDP includes the Suite value, so a signature
+Every message signed in PQSM includes the Suite value, so a signature
 produced for one suite is never valid for another. In particular, an
 attacker cannot remove the ML-DSA component of a suite 0x02 signature
 and present the remaining Ed25519 signature as a suite 0x01 signature.
@@ -261,7 +261,7 @@ randomness is available.
 The Node Identifier of a node, for a suite, is:
 
 ~~~
-NodeID = SHA256("ECDP-v1-node-id" || 0x00 || uint8(Suite) || IK)
+NodeID = SHA256("PQSM-v1-node-id" || 0x00 || uint8(Suite) || IK)
 ~~~
 
 where `IK` is the node's encoded identity public key for that suite. A
@@ -313,7 +313,7 @@ struct {
 `signature` is `Sign(IK_sk, prekey_signed_data)` with:
 
 ~~~
-prekey_signed_data = "ECDP-v1-prekey" || 0x00 || uint8(Suite)
+prekey_signed_data = "PQSM-v1-prekey" || 0x00 || uint8(Suite)
                      || NodeID || uint8(kind) || uint32(prekey_id)
                      || uint64(not_after) || prekey_pk
 ~~~
@@ -339,7 +339,7 @@ The size of a Prekey Record is `13 + Npk + Nsig` bytes.
 
 ## Outer Header {#header}
 
-Every ECDP message starts with an 8-byte Outer Header:
+Every PQSM message starts with an 8-byte Outer Header:
 
 ~~~
 struct {
@@ -349,7 +349,7 @@ struct {
   uint8  flags;        /* 0x00 */
   uint32 body_length;
   opaque body[body_length];
-} EcdpMessage;
+} PqsmMessage;
 ~~~
 
 * `version`: this document defines version 0x01.
@@ -362,7 +362,7 @@ struct {
 | 0x02 | Publish | Node | Relay |
 | 0x03 | Fetch | Node | Relay |
 | 0x04 | Bundle | Relay | Node |
-{: #type-table title="ECDP Message Types"}
+{: #type-table title="PQSM Message Types"}
 
 * `suite`: the suite of the message.
 
@@ -435,7 +435,7 @@ struct {
 * `signature`: `Sign(sender_ik_sk, message_signed_data)`, with:
 
 ~~~
-message_signed_data = "ECDP-v1-message" || 0x00 || EnvelopeHeader
+message_signed_data = "PQSM-v1-message" || 0x00 || EnvelopeHeader
                       || enc || uint8(content_type) || sender
                       || sender_ik || uint64(sequence)
                       || uint32(content_length) || content
@@ -512,11 +512,11 @@ struct {
 
 The Inner Message is encrypted with HPKE {{I-D.ietf-hpke-hpke}} in
 base mode, which for the KDFs of this document is identical to
-{{RFC9180}}, Section 6.1, using the single-shot API, with the KEM, KDF and AEAD of
-the suite:
+{{RFC9180}}, Section 6.1, using the single-shot API, with the KEM, KDF
+and AEAD of the suite:
 
 ~~~
-info = "ECDP-v1-sealed" || 0x00 || uint8(Suite) || receiver
+info = "PQSM-v1-sealed" || 0x00 || uint8(Suite) || receiver
        || uint8(prekey_kind) || uint32(prekey_id)
 aad  = EnvelopeHeader
 enc, ciphertext = SealBase(prekey_pk, info, aad, InnerMessage)
@@ -596,7 +596,7 @@ message and stops.
    `45 + Nik + content_length + Nsig`, or if `content_length` does not
    meet the constraint of `content_type`, reject.
 
-8. If `sender` is not `SHA256("ECDP-v1-node-id" || 0x00 ||
+8. If `sender` is not `SHA256("PQSM-v1-node-id" || 0x00 ||
    uint8(suite) || sender_ik)`, or `sender` is `ZERO_ID` or the node's
    own Node Identifier, reject.
 
@@ -636,7 +636,7 @@ message from that peer.
 ## Relay Behavior
 
 A relay stores Prekey Records and forwards Sealed Messages. Relays are
-not trusted for any security property of ECDP.
+not trusted for any security property of PQSM.
 
 On receiving a Publish message, a relay MUST compute `NodeID` from
 `suite` and `ik`, and MUST discard every Prekey Record that is not valid
@@ -672,7 +672,7 @@ another node's messages.
 ## Processing a Bundle {#processing-bundle}
 
 A Bundle answers the Fetch for Node Identifier
-`N = SHA256("ECDP-v1-node-id" || 0x00 || uint8(suite) || ik)` and suite
+`N = SHA256("PQSM-v1-node-id" || 0x00 || uint8(suite) || ik)` and suite
 `suite`, where `suite` and `ik` are those of the Bundle. A Fetch is
 outstanding from when the node sends it until a Bundle answering it is
 accepted; a rejected Bundle does not change this. A node MAY consider
@@ -705,21 +705,22 @@ until its `not_after`.
 
 # Message Exchanges
 
-* A node SHOULD answer a Data Request with a Data message whose `data_id` is
-  the requested identifier, or with an Acknowledgment with status Not
-  Found.
+* A node SHOULD answer a Data Request with a Data message whose
+  `data_id` is the requested identifier, or with an Acknowledgment with
+  status Not Found.
 
-* A node MAY answer an accepted Data message with an Acknowledgment. Nodes MUST NOT acknowledge an Acknowledgment, and MUST
-  NOT send any response to a rejected message.
+* A node MAY answer an accepted Data message with an Acknowledgment.
+  Nodes MUST NOT acknowledge an Acknowledgment, and MUST NOT send any
+  response to a rejected message.
 
 * To answer, a node obtains a Bundle of the sender, using the Node
   Identifier of the accepted Inner Message.
 
 # Transport
 
-Over a stream transport such as TCP, each ECDP message is preceded by
+Over a stream transport such as TCP, each PQSM message is preceded by
 its length as a `uint32`. Over a datagram transport such as UDP, each
-datagram carries exactly one ECDP message; a message that does not fit
+datagram carries exactly one PQSM message; a message that does not fit
 in one datagram MUST be sent over a stream transport.
 
 Implementations MUST accept messages with a `body_length` up to 65535
@@ -767,7 +768,7 @@ Replay protection:
   same sender. A replayed Sealed Message is therefore rejected, and a
   message to a one-time prekey cannot even be decrypted a second time.
   HPKE itself does not protect against replay ({{I-D.ietf-hpke-hpke}});
-  ECDP uses a new HPKE context for every message.
+  PQSM uses a new HPKE context for every message.
 
 Sender privacy:
 : Relays see the recipient, the prekey identifier, the size and the
@@ -777,12 +778,12 @@ Sender privacy:
   through network addresses; senders that need stronger anonymity
   SHOULD fetch Bundles and send messages through an anonymity network.
 
-The first message accepted from a peer is trusted on first use: ECDP
+The first message accepted from a peer is trusted on first use: PQSM
 binds a Node Identifier to an identity key, but not to any real-world
 identity. Applications that need such a binding MUST distribute Node
 Identifiers through an authenticated channel.
 
-ECDP does not provide post-compromise security: an attacker who obtains
+PQSM does not provide post-compromise security: an attacker who obtains
 a node's identity private key can impersonate it until the node stops
 using that key, and an attacker who obtains its prekey private keys can
 decrypt the messages encrypted to them that the node has not yet
@@ -827,18 +828,18 @@ security module, when available.
 
 # IANA Considerations
 
-IANA is requested to create a new registry group "Elliptic Curve Data
-Protocol (ECDP)" with the following registries, all using the
+IANA is requested to create a new registry group "Post-Quantum Sealed
+Messaging (PQSM)" with the following registries, all using the
 "Specification Required" policy {{RFC8126}}.
 
-ECDP Message Types:
+PQSM Message Types:
 : Initial contents in {{type-table}}. Values 0x00 and 0xFF are reserved.
 
-ECDP Suites:
+PQSM Suites:
 : Initial contents in {{suite-table}} and {{size-table}}. Value 0x00 is
   reserved.
 
-ECDP Content Types:
+PQSM Content Types:
 : 0x01 Data, 0x02 Acknowledgment, 0x03 Data Request. Value 0x00 is
   reserved.
 

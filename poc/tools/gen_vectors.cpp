@@ -1,6 +1,6 @@
 // Writes the deterministic test vectors (JSON) to the given path or stdout.
-//   ecdp_gen_vectors [out.json]
-//   ecdp_gen_vectors --corpus <dir>   (seed corpus for the fuzzer)
+//   pqsm_gen_vectors [out.json]
+//   pqsm_gen_vectors --corpus <dir>   (seed corpus for the fuzzer)
 #include <fstream>
 #include <iostream>
 
@@ -8,8 +8,8 @@
 
 int main(int argc, char** argv) {
   try {
-    std::vector<ecdp::vectors::SuiteVectors> vs;
-    std::string json = ecdp::vectors::generate(&vs);
+    std::vector<pqsm::vectors::SuiteVectors> vs;
+    std::string json = pqsm::vectors::generate(&vs);
     if (argc == 3 && std::string(argv[1]) == "--corpus") {
       int i = 0;
       for (const auto& v : vs) {

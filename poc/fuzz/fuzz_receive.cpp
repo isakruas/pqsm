@@ -1,6 +1,6 @@
 // libFuzzer target: every decoder, Node::receive (the 12 steps),
 // Node::processBundle and Relay::handle on arbitrary input.
-// Run with the seed corpus from `ecdp_gen_vectors --corpus <dir>`: its Sealed
+// Run with the seed corpus from `pqsm_gen_vectors --corpus <dir>`: its Sealed
 // Messages are addressed to the deterministic "bob" built here, so mutations
 // reach the decryption and post-decryption steps.
 #include <cstddef>
@@ -8,7 +8,7 @@
 
 #include "vectors.hpp"
 
-using namespace ecdp;
+using namespace pqsm;
 
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
   static auto bob = vectors::vectorBob({Suite::kEd25519_XWing, Suite::kMlDsa65Ed25519_XWing});

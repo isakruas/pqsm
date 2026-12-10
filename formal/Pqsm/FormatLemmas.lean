@@ -1,7 +1,7 @@
 /- Explicit characterizations of the codec-generated encoders / well-formedness. -/
-import Ecdp.Node
+import Pqsm.Node
 
-namespace Ecdp
+namespace Pqsm
 
 theorem headerCodec_wf (sup : Suite → Bool) (h : OuterHeader) :
     (headerCodec sup).wf h ↔
@@ -72,4 +72,4 @@ theorem sealed_layout {sup : Suite → Bool} {M body : Bytes} {h : OuterHeader} 
   refine ⟨ht, by rw [ht, hl], hw.2.2.2.1, ?_⟩
   rw [ht, hM']; simp
 
-end Ecdp
+end Pqsm

@@ -1,11 +1,11 @@
-// ECDP cipher suites ("Cipher Suites" section of the specification).
+// PQSM cipher suites ("Cipher Suites" section of the specification).
 #pragma once
 
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 
-namespace ecdp {
+namespace pqsm {
 
 enum class Suite : std::uint8_t {
   kEd25519_XWing = 0x01,       // Ed25519, MLKEM768-X25519, HKDF-SHA256, ChaCha20Poly1305
@@ -57,4 +57,4 @@ inline std::size_t minSealedBody(const SuiteParams& p) {
   return 37 + p.Nenc + p.Nt + kInnerFixed + p.Nik + p.Nsig;
 }
 
-}  // namespace ecdp
+}  // namespace pqsm

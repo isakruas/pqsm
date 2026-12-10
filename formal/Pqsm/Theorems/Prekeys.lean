@@ -2,11 +2,11 @@
   T8: prekey authenticity (spec "Prekey Records", "Processing a Bundle") and
   the relay's one-time prekey rule (spec "Relay Behavior").
 -/
-import Ecdp.Relay
-import Ecdp.Receive
-import Ecdp.Theorems.Parsing
+import Pqsm.Relay
+import Pqsm.Receive
+import Pqsm.Theorems.Parsing
 
-namespace Ecdp
+namespace Pqsm
 
 /-! ## Bundle validation -/
 
@@ -463,4 +463,4 @@ theorem T8_relay_no_expired (C : Crypto) : ∀ (R : Relay) (tr : List (Nat × By
       · simp at hx
     · exact T8_relay_no_expired C _ tr x hx
 
-end Ecdp
+end Pqsm

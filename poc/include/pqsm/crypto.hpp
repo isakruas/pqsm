@@ -1,23 +1,23 @@
-// Cryptographic building blocks for ECDP, on top of BoringSSL.
+// Cryptographic building blocks for PQSM, on top of BoringSSL.
 // All BoringSSL objects are owned by RAII types; secret material is wiped.
 #pragma once
 
 #include <memory>
 #include <optional>
 
-#include "ecdp/bytes.hpp"
-#include "ecdp/suite.hpp"
+#include "pqsm/bytes.hpp"
+#include "pqsm/suite.hpp"
 
 struct evp_hpke_key_st;
 struct evp_hpke_ctx_st;
 struct MLDSA65_private_key;
 
-namespace ecdp {
+namespace pqsm {
 
 Bytes sha256(ByteView data);
 void randomBytes(std::uint8_t* out, std::size_t n);
 
-// NodeID = SHA256("ECDP-v1-node-id" || 0x00 || uint8(Suite) || IK)
+// NodeID = SHA256("PQSM-v1-node-id" || 0x00 || uint8(Suite) || IK)
 NodeId computeNodeId(Suite s, ByteView ik);
 
 // Signing mode. kHedged is the default for every protocol use; kDeterministic
@@ -25,7 +25,7 @@ NodeId computeNodeId(Suite s, ByteView ik);
 // Ed25519 (RFC 8032) is deterministic by construction.
 enum class SignMode { kHedged, kDeterministic };
 
-inline constexpr std::string_view kMlDsaContext = "ECDP-v1";
+inline constexpr std::string_view kMlDsaContext = "PQSM-v1";
 
 // Long-term identity key pair of a node for one suite ("Signatures").
 class Identity {
@@ -46,7 +46,7 @@ class Identity {
   // Encoded identity public key IK (Nik bytes): ed25519_pk, or
   // mldsa_pk || ed25519_pk.
   const Bytes& publicKey() const { return pk_; }
-  // Sign(sk, msg): Ed25519 signature, or ML-DSA(ctx="ECDP-v1") || Ed25519.
+  // Sign(sk, msg): Ed25519 signature, or ML-DSA(ctx="PQSM-v1") || Ed25519.
   Bytes sign(ByteView msg, SignMode mode = SignMode::kHedged) const;
 
  private:
@@ -119,4 +119,4 @@ class HpkeSender {
 std::optional<SecretBytes> openBase(const KemKeyPair& skR, ByteView enc, ByteView info, ByteView aad,
                                     ByteView ct);
 
-}  // namespace ecdp
+}  // namespace pqsm

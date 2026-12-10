@@ -1,6 +1,6 @@
-name = "ecdp"
+name = "pqsm"
 version = "0.1.0"
-defaultTargets = ["Ecdp"]
+defaultTargets = ["Pqsm"]
 
 [[lean_lib]]
-name = "Ecdp"
+name = "Pqsm"

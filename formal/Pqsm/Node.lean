@@ -3,9 +3,9 @@
   "Receiving a Sealed Message"), honest sending ("Encryption",
   "Sending a Sealed Message") and Bundle validation ("Processing a Bundle").
 -/
-import Ecdp.Crypto
+import Pqsm.Crypto
 
-namespace Ecdp
+namespace Pqsm
 
 /-- A prekey held by a node, with its private key. -/
 structure Prekey where
@@ -234,7 +234,7 @@ def validateBundle (C : Crypto) (now : Nat) (N : Bytes) (X : Suite) (M : Bytes) 
 
 /-- "Processing a Bundle" at a node: the Bundle must answer an outstanding
     Fetch. A Bundle carries no Node Identifier, so it is matched to the
-    outstanding Fetch for `N = SHA256("ECDP-v1-node-id" || 0x00 || uint8(suite) || ik)`
+    outstanding Fetch for `N = SHA256("PQSM-v1-node-id" || 0x00 || uint8(suite) || ik)`
     (see the spec-issue report). On acceptance that Fetch is answered (one
     occurrence of `N` is removed). Returns the new state, `N` and the Bundle. -/
 def processBundle (C : Crypto) (now : Nat) (s : State) (M : Bytes) :
@@ -347,4 +347,4 @@ def sendRun (C : Crypto) : State → List SendEvent →
     (t.1, (now, s.suite, N, r) :: t.2)
   | s, .forget now :: rest => sendRun C (forgetExpired s now) rest
 
-end Ecdp
+end Pqsm

@@ -5,9 +5,9 @@
   node receive function. This shows that the MUST rules of "Receiving a Sealed
   Message" are jointly satisfiable.
 -/
-import Ecdp.Theorems.Completeness
+import Pqsm.Theorems.Completeness
 
-namespace Ecdp
+namespace Pqsm
 namespace Toy
 
 /-- Right-pad with zeros / truncate to exactly `n` bytes. -/
@@ -117,4 +117,4 @@ def demo : List Bool :=
     (receive crypto (fun _ _ => false) 0 receiver M).isSome
 
 end Toy
-end Ecdp
+end Pqsm

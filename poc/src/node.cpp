@@ -1,10 +1,10 @@
-#include "ecdp/node.hpp"
+#include "pqsm/node.hpp"
 
 #include <chrono>
 #include <limits>
 #include <stdexcept>
 
-namespace ecdp {
+namespace pqsm {
 
 namespace {
 constexpr std::uint64_t kThirtyDays = 30ull * 86400;  // retention of replaced signed prekeys
@@ -368,4 +368,4 @@ ReceiveResult Node::receive(ByteView msg) {
   return Accepted{m.sender, static_cast<ContentType>(m.content_type), std::move(m.content), s, m.sequence};
 }
 
-}  // namespace ecdp
+}  // namespace pqsm

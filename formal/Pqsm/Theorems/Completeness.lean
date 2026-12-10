@@ -2,10 +2,10 @@
   T4: completeness of honest sending/receiving (uses `Crypto.Correct` only),
   using the step-7 constant 45 of the spec.
 -/
-import Ecdp.FormatLemmas
-import Ecdp.Theorems.StateProps
+import Pqsm.FormatLemmas
+import Pqsm.Theorems.StateProps
 
-namespace Ecdp
+namespace Pqsm
 
 theorem contentLengthOk_ge {ct cl : Nat} (h : contentLengthOk ct cl = true) : 32 ≤ cl := by
   unfold contentLengthOk at h
@@ -234,4 +234,4 @@ theorem T4_completeness (C : Crypto) (hC : C.Correct) {snd rcv : State} {p : Pre
   rw [receiveDetailed_sealed_iff.mpr (T4_completeness_detailed C hC rand rl now H hrate)]
   simp only [Option.map_some, Event.outcome, Accepted.delivery, hsnd, hct, hc]
 
-end Ecdp
+end Pqsm

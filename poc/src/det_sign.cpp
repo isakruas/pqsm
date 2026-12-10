@@ -4,7 +4,7 @@
 
 #include "crypto/fipsmodule/bcm_interface.h"
 
-namespace ecdp::detail {
+namespace pqsm::detail {
 
 int mldsa65SignDeterministic(std::uint8_t* out_sig, const MLDSA65_private_key* sk, ByteView msg,
                              ByteView ctx) {
@@ -18,4 +18,4 @@ int mldsa65SignDeterministic(std::uint8_t* out_sig, const MLDSA65_private_key* s
              : 0;
 }
 
-}  // namespace ecdp::detail
+}  // namespace pqsm::detail

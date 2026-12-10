@@ -1,9 +1,9 @@
 /-
   Relay model (spec "Relay Behavior").
 -/
-import Ecdp.Node
+import Pqsm.Node
 
-namespace Ecdp
+namespace Pqsm
 
 /-- What a relay stores for one (suite, Node Identifier). -/
 structure RelayEntry where
@@ -107,4 +107,4 @@ def relayRun (C : Crypto) : Relay → List (Nat × Bytes) →
     let t := relayRun C r.1 rest
     (t.1, r.2.toList ++ t.2)
 
-end Ecdp
+end Pqsm

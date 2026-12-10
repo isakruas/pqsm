@@ -1,10 +1,10 @@
-// TCP demo on localhost. Every ECDP message is preceded by its length as a
+// TCP demo on localhost. Every PQSM message is preceded by its length as a
 // uint32 ("Transport").
-//   ecdp_tcp relay <port>
-//   ecdp_tcp bob   <port> <suite> <nodeid-out-file>
-//   ecdp_tcp alice <port> <suite> <bob-nodeid-hex>
+//   pqsm_tcp relay <port>
+//   pqsm_tcp bob   <port> <suite> <nodeid-out-file>
+//   pqsm_tcp alice <port> <suite> <bob-nodeid-hex>
 // Binding a connection to a NodeID (so the relay can forward Sealed Messages
-// to it) is not specified by ECDP; this demo binds a connection to the node
+// to it) is not specified by PQSM; this demo binds a connection to the node
 // of the last valid Publish it sent (see README).
 #include <arpa/inet.h>
 #include <netinet/in.h>
@@ -22,10 +22,10 @@
 #include <stdexcept>
 #include <string>
 
-#include "ecdp/node.hpp"
-#include "ecdp/relay.hpp"
+#include "pqsm/node.hpp"
+#include "pqsm/relay.hpp"
 
-using namespace ecdp;
+using namespace pqsm;
 
 namespace {
 

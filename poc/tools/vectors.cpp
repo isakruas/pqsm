@@ -3,13 +3,13 @@
 #include <sstream>
 #include <stdexcept>
 
-namespace ecdp::vectors {
+namespace pqsm::vectors {
 
 Bytes testSeed(const std::string& node, const std::string& label, std::size_t n) {
   Bytes out;
   for (std::uint32_t i = 0; out.size() < n; ++i) {
     Writer w;
-    w.str("ECDP-PoC-test-seed").u8(0).str(node).u8(0).str(label).u8(0).u32(i);
+    w.str("PQSM-PoC-test-seed").u8(0).str(node).u8(0).str(label).u8(0).u32(i);
     Bytes h = sha256(w.out);
     out.insert(out.end(), h.begin(), h.end());
   }
@@ -125,10 +125,10 @@ std::string generate(std::vector<SuiteVectors>* out) {
   const std::vector<Suite> suites{Suite::kEd25519_XWing, Suite::kMlDsa65Ed25519_XWing};
   Json j;
   j.open("", '{');
-  j.str("description", "ECDP deterministic test vectors (draft-ruas-cfrg-ecdp), suites 0x01 and 0x02");
+  j.str("description", "PQSM deterministic test vectors (draft-ruas-cfrg-pqsm), suites 0x01 and 0x02");
   j.str("generator", "poc/tools/gen_vectors.cpp (BoringSSL e03ce00244c9e38f60a52245d3c8a4e4669780ea)");
   j.str("seed_derivation",
-        "seed(node,label,n) = first n bytes of SHA256(ASCII(ECDP-PoC-test-seed)||0x00||node||0x00||label||0x00||uint32(i)) for i=0,1,...");
+        "seed(node,label,n) = first n bytes of SHA256(ASCII(PQSM-PoC-test-seed)||0x00||node||0x00||label||0x00||uint32(i)) for i=0,1,...");
   j.str("determinism",
         "identity: Ed25519 RFC 8032 seed, ML-DSA-65 FIPS 204 seed xi; prekeys: HPKE DeriveKeyPair(ikm) "
         "(draft-ietf-hpke-pq); encapsulation: X-Wing EncapsDerand with ikmE = ML-KEM m (32) || X25519 "
@@ -179,7 +179,7 @@ std::string generate(std::vector<SuiteVectors>* out) {
     DataContent data;
     Bytes did = testSeed("alice", "data_id", 32);
     std::copy(did.begin(), did.end(), data.data_id.begin());
-    std::string text = "Hello Bob, this is an ECDP Data message.";
+    std::string text = "Hello Bob, this is a PQSM Data message.";
     data.payload.assign(text.begin(), text.end());
     v.sealed_data = sendAndCheck(*alice, "alice", *bob, "bob", v.bundle_bob_1, ContentType::kData, encodeData(data), "data");
 
@@ -253,4 +253,4 @@ std::string generate(std::vector<SuiteVectors>* out) {
   return j.done();
 }
 
-}  // namespace ecdp::vectors
+}  // namespace pqsm::vectors

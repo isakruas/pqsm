@@ -12,10 +12,10 @@
 #include <string>
 #include <vector>
 
-#include "ecdp/crypto.hpp"
+#include "pqsm/crypto.hpp"
 #include "harness.hpp"
 
-using namespace ecdp;
+using namespace pqsm;
 
 struct HpkeEncKat {
   int seq;
@@ -188,7 +188,7 @@ TEST("Ed25519 KATs (RFC 8032 7.1 TEST 1-3) and strict S < L") {
   }
 }
 
-TEST("ML-DSA-65 + Ed25519: context ECDP-v1, hedged and deterministic") {
+TEST("ML-DSA-65 + Ed25519: context PQSM-v1, hedged and deterministic") {
   Bytes msg = {1, 2, 3};
   Identity id = Identity::generate(Suite::kMlDsa65Ed25519_XWing);
   CHECK(id.publicKey().size() == 1984);

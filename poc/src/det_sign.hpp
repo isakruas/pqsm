@@ -4,11 +4,11 @@
 // BCM_mldsa65_sign_internal() (crypto/fipsmodule/bcm_interface.h).
 #pragma once
 
-#include "ecdp/bytes.hpp"
+#include "pqsm/bytes.hpp"
 
 struct MLDSA65_private_key;
 
-namespace ecdp::detail {
+namespace pqsm::detail {
 int mldsa65SignDeterministic(std::uint8_t* out_sig, const MLDSA65_private_key* sk, ByteView msg,
                              ByteView ctx);
 }

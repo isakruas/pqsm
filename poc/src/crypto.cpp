@@ -1,4 +1,4 @@
-#include "ecdp/crypto.hpp"
+#include "pqsm/crypto.hpp"
 
 #include <openssl/bytestring.h>
 #include <openssl/curve25519.h>
@@ -13,7 +13,7 @@
 
 #include "det_sign.hpp"
 
-namespace ecdp {
+namespace pqsm {
 
 void cleanse(void* p, std::size_t n) noexcept { OPENSSL_cleanse(p, n); }
 
@@ -54,7 +54,7 @@ void randomBytes(std::uint8_t* out, std::size_t n) {
 
 NodeId computeNodeId(Suite s, ByteView ik) {
   Writer w;
-  w.str("ECDP-v1-node-id").u8(0x00).u8(u8(s)).raw(ik);
+  w.str("PQSM-v1-node-id").u8(0x00).u8(u8(s)).raw(ik);
   Bytes h = sha256(w.out);
   NodeId id;
   std::copy(h.begin(), h.end(), id.begin());
@@ -286,4 +286,4 @@ std::optional<SecretBytes> openBase(const KemKeyPair& skR, ByteView enc, ByteVie
   return std::optional<SecretBytes>(std::move(pt));
 }
 
-}  // namespace ecdp
+}  // namespace pqsm

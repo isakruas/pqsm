@@ -4,13 +4,13 @@
 #include <functional>
 #include <memory>
 
-#include "ecdp/node.hpp"
-#include "ecdp/relay.hpp"
+#include "pqsm/node.hpp"
+#include "pqsm/relay.hpp"
 #include "harness.hpp"
 #include "vectors.hpp"
 
 namespace fx {
-using namespace ecdp;
+using namespace pqsm;
 
 inline const std::vector<Suite> kSuites{Suite::kEd25519_XWing, Suite::kMlDsa65Ed25519_XWing};
 

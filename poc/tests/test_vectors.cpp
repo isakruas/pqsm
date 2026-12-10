@@ -8,7 +8,7 @@
 #include "harness.hpp"
 #include "vectors.hpp"
 
-using namespace ecdp;
+using namespace pqsm;
 
 TEST("vectors reproduce identically and are accepted") {
   std::vector<vectors::SuiteVectors> v1;
@@ -16,7 +16,7 @@ TEST("vectors reproduce identically and are accepted") {
   std::string b = vectors::generate();
   CHECK(a == b);
   CHECK(v1.size() == 2);
-  const char* path = std::getenv("ECDP_VECTORS_FILE");
+  const char* path = std::getenv("PQSM_VECTORS_FILE");
   CHECK(path != nullptr);
   if (!path) return;
   std::ifstream f(path, std::ios::binary);

@@ -2,7 +2,7 @@
   Byte strings and big-endian unsigned integers
   (spec: "Conventions and Definitions": uint8/16/32/64 in network byte order).
 -/
-namespace Ecdp
+namespace Pqsm
 
 /-- A byte string. -/
 abbrev Bytes := List UInt8
@@ -95,4 +95,4 @@ theorem takeN_some {n : Nat} {b x r : Bytes} (h : takeN n b = some (x, r)) :
     exact ⟨by simp; omega, (List.take_append_drop n b).symm⟩
   · cases h
 
-end Ecdp
+end Pqsm

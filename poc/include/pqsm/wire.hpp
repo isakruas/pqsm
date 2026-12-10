@@ -1,4 +1,4 @@
-// ECDP message structures and their encodings ("Message Format", "Prekeys").
+// PQSM message structures and their encodings ("Message Format", "Prekeys").
 // Every decoder enforces every length rule of the specification and throws
 // DecodeError on violation; decoders never accept trailing bytes.
 #pragma once
@@ -6,10 +6,10 @@
 #include <optional>
 #include <vector>
 
-#include "ecdp/bytes.hpp"
-#include "ecdp/suite.hpp"
+#include "pqsm/bytes.hpp"
+#include "pqsm/suite.hpp"
 
-namespace ecdp {
+namespace pqsm {
 
 enum class MsgType : std::uint8_t { kSealed = 0x01, kPublish = 0x02, kFetch = 0x03, kBundle = 0x04 };
 enum class ContentType : std::uint8_t { kData = 0x01, kAck = 0x02, kRequest = 0x03 };
@@ -52,7 +52,7 @@ struct PrekeyRecord {
 void encodePrekeyRecord(Writer& w, const SuiteParams& p, const PrekeyRecord& r);
 PrekeyRecord decodePrekeyRecord(Reader& r, const SuiteParams& p);
 
-// prekey_signed_data = "ECDP-v1-prekey" || 0x00 || uint8(Suite) || NodeID
+// prekey_signed_data = "PQSM-v1-prekey" || 0x00 || uint8(Suite) || NodeID
 //   || uint8(kind) || uint32(prekey_id) || uint64(not_after) || prekey_pk
 Bytes prekeySignedData(Suite s, const NodeId& owner, std::uint8_t kind, std::uint32_t prekey_id,
                        std::uint64_t not_after, ByteView prekey_pk);
@@ -100,7 +100,7 @@ Bytes encodeSealed(Suite s, const SealedBody& b);
 Bytes envelopeHeader(Suite s, std::uint32_t body_length, const NodeId& receiver, std::uint8_t kind,
                      std::uint32_t prekey_id);
 
-// info = "ECDP-v1-sealed" || 0x00 || uint8(Suite) || receiver
+// info = "PQSM-v1-sealed" || 0x00 || uint8(Suite) || receiver
 //        || uint8(prekey_kind) || uint32(prekey_id)
 Bytes sealedInfo(Suite s, const NodeId& receiver, std::uint8_t kind, std::uint32_t prekey_id);
 
@@ -117,7 +117,7 @@ Bytes encodeInner(const SuiteParams& p, const InnerMessage& m);
 InnerMessage decodeInner(const SuiteParams& p, ByteView pt);
 std::size_t innerSize(const SuiteParams& p, std::size_t content_length);
 
-// message_signed_data = "ECDP-v1-message" || 0x00 || EnvelopeHeader || enc
+// message_signed_data = "PQSM-v1-message" || 0x00 || EnvelopeHeader || enc
 //   || uint8(content_type) || sender || sender_ik || uint64(sequence)
 //   || uint32(content_length) || content
 Bytes messageSignedData(ByteView envelope_header, ByteView enc, std::uint8_t content_type,
@@ -145,4 +145,4 @@ RequestContent decodeRequest(ByteView c);
 // content_length constraint of a content type (step 7); false for unknown types.
 bool contentLengthOk(std::uint8_t content_type, std::size_t len);
 
-}  // namespace ecdp
+}  // namespace pqsm

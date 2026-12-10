@@ -7,11 +7,11 @@
     encoding of the consumed prefix.
   Together they give unique parsing (T1) for every structure built from them.
 -/
-import Ecdp.Bytes
+import Pqsm.Bytes
 
 set_option linter.unusedVariables false
 
-namespace Ecdp
+namespace Pqsm
 
 structure Codec (α : Type) where
   enc : α → Bytes
@@ -191,4 +191,4 @@ theorem decodeFull_sound {α : Type} (c : Codec α) {b : Bytes} {a : α}
 
 end Codec
 
-end Ecdp
+end Pqsm

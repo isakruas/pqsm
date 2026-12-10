@@ -2,10 +2,10 @@
   T6: authentication and binding (spec "Inner Message", "Security
   Considerations: Authentication"). Uses `Unforgeable` and `NodeIdInjective`.
 -/
-import Ecdp.FormatLemmas
-import Ecdp.Theorems.StateProps
+import Pqsm.FormatLemmas
+import Pqsm.Theorems.StateProps
 
-namespace Ecdp
+namespace Pqsm
 
 variable {C : Crypto} {rl : RateLimit} {now : Nat}
 
@@ -107,4 +107,4 @@ theorem T6_peer_ik_consistent (hInj : NodeIdInjective C)
   · intro r hr
     exact hInj _ _ _ ((hinv _ _ hr).trans hA.sender)
 
-end Ecdp
+end Pqsm

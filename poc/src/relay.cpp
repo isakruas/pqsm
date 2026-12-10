@@ -1,6 +1,6 @@
-#include "ecdp/relay.hpp"
+#include "pqsm/relay.hpp"
 
-namespace ecdp {
+namespace pqsm {
 
 Relay::Result Relay::handle(ByteView msg) {
   OuterHeader h;
@@ -119,4 +119,4 @@ std::size_t Relay::storedMessages(const NodeId& id) const {
   return it == mailbox_.end() ? 0 : it->second.size();
 }
 
-}  // namespace ecdp
+}  // namespace pqsm

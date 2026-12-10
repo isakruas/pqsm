@@ -1,4 +1,4 @@
-# Build environment for the ECDP proof of concept.
+# Build environment for the PQSM proof of concept.
 # BoringSSL is pinned to a specific commit of its main branch.
 FROM debian:trixie
 

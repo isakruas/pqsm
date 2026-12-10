@@ -1,6 +1,6 @@
-import Ecdp.Node
+import Pqsm.Node
 
-namespace Ecdp
+namespace Pqsm
 
 /-- All checks of steps 1–11 succeed for `M` in state `s`, producing `a`. -/
 structure Accepts (C : Crypto) (rl : RateLimit) (now : Nat) (s : State) (M : Bytes) (a : Accepted) : Prop where
@@ -52,9 +52,9 @@ theorem receive_iff {C : Crypto} {rl : RateLimit} {now : Nat} {s s' : State} {M 
       _, h.pt, _, h.inner, (), ⟨⟨h.sender, h.notZero⟩, h.notSelf⟩, (), h.sig, (), h.fresh, (),
       h.ack, (), h.rate, rfl⟩
 
-end Ecdp
+end Pqsm
 
-namespace Ecdp
+namespace Pqsm
 
 theorem receiveDetailed_sealed_iff {C : Crypto} {rl : RateLimit} {now : Nat} {s s' : State} {M : Bytes}
     {a : Accepted} :
@@ -135,4 +135,4 @@ theorem processBundle_some {C : Crypto} {now : Nat} {s s' : State} {M N : Bytes}
     exact ⟨rfl, List.contains_iff_mem.mp hc, hv⟩
   · cases h
 
-end Ecdp
+end Pqsm

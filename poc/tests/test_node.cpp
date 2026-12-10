@@ -4,7 +4,7 @@
 
 #include "fixture.hpp"
 
-using namespace ecdp;
+using namespace pqsm;
 using namespace fx;
 
 namespace {

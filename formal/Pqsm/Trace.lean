@@ -1,6 +1,6 @@
-import Ecdp.Receive
+import Pqsm.Receive
 
-namespace Ecdp
+namespace Pqsm
 
 /-- Process a sequence of received (time, byte string) pairs with
     `receiveDetailed`; returns the final state and the list of accepted Sealed
@@ -49,4 +49,4 @@ theorem updatePeers_other (peers : Bytes → Option PeerRecord) (S ik : Bytes) (
     (n : Bytes) (hn : n ≠ S) : updatePeers peers S ik q n = peers n := by
   simp [updatePeers, hn]
 
-end Ecdp
+end Pqsm

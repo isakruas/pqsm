@@ -1,7 +1,7 @@
-# ECDP proof of concept (C++20, BoringSSL)
+# PQSM proof of concept (C++20, BoringSSL)
 
-A proof-of-concept implementation of `draft-ruas-cfrg-ecdp` (the
-specification in `../draft-ruas-cfrg-ecdp.md`). Cryptography comes from
+A proof-of-concept implementation of `draft-ruas-cfrg-pqsm` (the
+specification in `../draft-ruas-cfrg-pqsm.md`). Cryptography comes from
 BoringSSL, pinned to commit `e03ce00244c9e38f60a52245d3c8a4e4669780ea`. The
 PoC uses BoringSSL's HPKE with X-Wing (KEM `0x647A`, MLKEM768-X25519),
 HKDF-SHA256 and ChaCha20-Poly1305, plus its Ed25519 and ML-DSA-65. The PoC
@@ -36,14 +36,14 @@ FUZZ_SECONDS=0 ./run.sh     # without fuzzing
 To work by hand:
 
 ```sh
-docker build -t ecdp-poc .
-docker run --rm -v "$PWD":/src -w /src ecdp-poc sh -c \
+docker build -t pqsm-poc .
+docker run --rm -v "$PWD":/src -w /src pqsm-poc sh -c \
   'cmake -S . -B build/clang -G Ninja -DCMAKE_CXX_COMPILER=clang++ && ninja -C build/clang && ctest --test-dir build/clang'
 ```
 
 ## Layout
 
-* `include/ecdp/`, `src/`: library `ecdp`. It contains the codecs for every
+* `include/pqsm/`, `src/`: library `pqsm`. It contains the codecs for every
   structure (`wire`), signatures, NodeID, prekeys and HPKE wrappers
   (`crypto`, all RAII; secrets are wiped). It also contains `Node`, with
   the 12 receive steps, and `Relay`.
@@ -83,7 +83,7 @@ All of these run against BoringSSL:
 
 ## Test vectors
 
-`test-vectors.json` comes from `ecdp_gen_vectors test-vectors.json`, and
+`test-vectors.json` comes from `pqsm_gen_vectors test-vectors.json`, and
 `test_vectors` checks that it reproduces byte for byte. For each suite it
 contains:
 
@@ -97,7 +97,7 @@ contains:
 
 Determinism works as follows:
 
-* Seeds: `seed(node,label,n) = SHA256("ECDP-PoC-test-seed" || 0x00 || node
+* Seeds: `seed(node,label,n) = SHA256("PQSM-PoC-test-seed" || 0x00 || node
   || 0x00 || label || 0x00 || uint32(i))` for i = 0, 1, ..., truncated to
   n bytes.
 * Ed25519: from the RFC 8032 seed. Ed25519 signing is always deterministic.

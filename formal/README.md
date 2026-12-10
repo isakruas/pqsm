@@ -1,10 +1,10 @@
-# ECDP — Lean 4 formalization
+# PQSM — Lean 4 formalization
 
-A formal model of `../draft-ruas-cfrg-ecdp.md`, which is the only source.
+A formal model of `../draft-ruas-cfrg-pqsm.md`, which is the only source.
 Toolchain: `leanprover/lean4:v4.36.0`. Plain Lean core, no dependencies.
 
 ```
-lake build        # builds everything; Ecdp/Axioms.lean prints `#print axioms`
+lake build        # builds everything; Pqsm/Axioms.lean prints `#print axioms`
 ```
 
 No `sorry`, no new `axiom`, no `native_decide`. Every main theorem depends only on
@@ -14,17 +14,17 @@ No `sorry`, no new `axiom`, no `native_decide`. Every main theorem depends only 
 
 | File | Contents |
 |------|----------|
-| `Ecdp/Bytes.lean` | `Bytes = List UInt8`, big-endian `uint8/16/32/64`, `ZERO_ID` |
-| `Ecdp/Codec.lean` | Small verified codec library (encoder, decoder, well-formedness, round-trip proofs) |
-| `Ecdp/Format.lean` | Suites 0x01–0x04 with sizes (Nik, Nsig, Npk, Nenc, Nt), message types, content types, Outer Header, SealedBody, InnerMessage, contents, PrekeyRecord, Publish/Fetch/Bundle bodies, `encode*` / `decode*` |
-| `Ecdp/FormatLemmas.lean` | Field-level descriptions of the encoders and of well-formedness |
-| `Ecdp/Crypto.lean` | Abstract crypto (`Crypto`), correctness (`Crypto.Correct`), security hypotheses (`Unforgeable`, `NodeIdInjective`), NodeID, signed data, `info` |
-| `Ecdp/Node.lean` | Node state (including outstanding Fetches), `receive` / `receiveDetailed` (steps 1–2 with the dispatch), `receiveSealedDetailed` (steps 1–12, Sealed branch), `processBundle`, `validateBundle`, `sendFetch`, `buildSealed` |
-| `Ecdp/Receive.lean` | `Accepts`: the conditions under which a Sealed Message is accepted (`receive_iff`); dispatch lemmas |
-| `Ecdp/Trace.lean` | `runTrace` (receiving a list of (time, message) pairs), helper lemmas |
-| `Ecdp/Relay.lean` | Relay model: Publish, Fetch (with expiry filtering), `relayRun` |
-| `Ecdp/Theorems/*.lean` | T1–T8 |
-| `Ecdp/Axioms.lean` | `#print axioms` for each main theorem, plus `#eval` checks on the toy instance |
+| `Pqsm/Bytes.lean` | `Bytes = List UInt8`, big-endian `uint8/16/32/64`, `ZERO_ID` |
+| `Pqsm/Codec.lean` | Small verified codec library (encoder, decoder, well-formedness, round-trip proofs) |
+| `Pqsm/Format.lean` | Suites 0x01–0x04 with sizes (Nik, Nsig, Npk, Nenc, Nt), message types, content types, Outer Header, SealedBody, InnerMessage, contents, PrekeyRecord, Publish/Fetch/Bundle bodies, `encode*` / `decode*` |
+| `Pqsm/FormatLemmas.lean` | Field-level descriptions of the encoders and of well-formedness |
+| `Pqsm/Crypto.lean` | Abstract crypto (`Crypto`), correctness (`Crypto.Correct`), security hypotheses (`Unforgeable`, `NodeIdInjective`), NodeID, signed data, `info` |
+| `Pqsm/Node.lean` | Node state (including outstanding Fetches), `receive` / `receiveDetailed` (steps 1–2 with the dispatch), `receiveSealedDetailed` (steps 1–12, Sealed branch), `processBundle`, `validateBundle`, `sendFetch`, `buildSealed` |
+| `Pqsm/Receive.lean` | `Accepts`: the conditions under which a Sealed Message is accepted (`receive_iff`); dispatch lemmas |
+| `Pqsm/Trace.lean` | `runTrace` (receiving a list of (time, message) pairs), helper lemmas |
+| `Pqsm/Relay.lean` | Relay model: Publish, Fetch (with expiry filtering), `relayRun` |
+| `Pqsm/Theorems/*.lean` | T1–T8 |
+| `Pqsm/Axioms.lean` | `#print axioms` for each main theorem, plus `#eval` checks on the toy instance |
 
 ## Theorems
 

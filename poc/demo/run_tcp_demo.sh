@@ -1,8 +1,8 @@
 #!/bin/sh
 # Runs the TCP demo: one relay process and two node processes on localhost,
-# for suites 0x01 and 0x02. Usage: run_tcp_demo.sh <path-to-ecdp_tcp>
+# for suites 0x01 and 0x02. Usage: run_tcp_demo.sh <path-to-pqsm_tcp>
 set -eu
-BIN=${1:?path to ecdp_tcp}
+BIN=${1:?path to pqsm_tcp}
 DIR=$(mktemp -d)
 PORT=$((20000 + $$ % 20000))
 cleanup() { [ -n "${RELAY:-}" ] && kill "$RELAY" 2>/dev/null || true; rm -rf "$DIR"; }

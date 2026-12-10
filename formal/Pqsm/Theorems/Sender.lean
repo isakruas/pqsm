@@ -3,9 +3,9 @@
   prekey (spec "Sending a Sealed Message"), even though it MAY forget entries
   after their `not_after`. No cryptographic hypothesis.
 -/
-import Ecdp.Theorems.Prekeys
+import Pqsm.Theorems.Prekeys
 
-namespace Ecdp
+namespace Pqsm
 
 theorem selectPrekey_otp {snd : State} {N : Bytes} {b : BundleBody}
     (hsp : b.signedPrekey.kind ≠ 2) (hk : (selectPrekey snd N b).kind = 2) :
@@ -168,4 +168,4 @@ theorem T3_sender_one_time_once_nodup (C : Crypto) (s : State) (evs : List SendE
   have h3 := hsame x hx y hy e2 e3 hk1 hk2
   omega
 
-end Ecdp
+end Pqsm

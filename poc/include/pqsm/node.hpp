@@ -1,4 +1,4 @@
-// An ECDP node: identities, prekeys, sequence counters, peer tables,
+// A PQSM node: identities, prekeys, sequence counters, peer tables,
 // sending and the 12 receive steps ("Receiving a Sealed Message").
 #pragma once
 
@@ -9,10 +9,10 @@
 #include <string>
 #include <variant>
 
-#include "ecdp/crypto.hpp"
-#include "ecdp/wire.hpp"
+#include "pqsm/crypto.hpp"
+#include "pqsm/wire.hpp"
 
-namespace ecdp {
+namespace pqsm {
 
 using Clock = std::function<std::uint64_t()>;
 std::uint64_t systemNow();
@@ -152,4 +152,4 @@ class Node {
   std::deque<std::uint64_t> peer_creations_;  // times of recent new peer records
 };
 
-}  // namespace ecdp
+}  // namespace pqsm

@@ -1,17 +1,17 @@
-# ECDP: Elliptic Curve Data Protocol
+# PQSM: Post-Quantum Sealed Messaging
 
-This is the working area for the individual Internet-Draft, "ECDP: Elliptic Curve Data Protocol".
+This is the working area for the individual Internet-Draft, "PQSM: Post-Quantum Sealed Messaging".
 
-* [Editor's Copy](https://isakruas.github.io/ecdp/#go.draft-ruas-cfrg-ecdp.html)
-* [Datatracker Page](https://datatracker.ietf.org/doc/draft-ruas-cfrg-ecdp)
-* [Individual Draft](https://datatracker.ietf.org/doc/html/draft-ruas-cfrg-ecdp)
-* [Compare Editor's Copy to Individual Draft](https://isakruas.github.io/ecdp/#go.draft-ruas-cfrg-ecdp.diff)
+* [Editor's Copy](https://isakruas.github.io/pqsm/#go.draft-ruas-cfrg-pqsm.html)
+* [Datatracker Page](https://datatracker.ietf.org/doc/draft-ruas-cfrg-pqsm)
+* [Individual Draft](https://datatracker.ietf.org/doc/html/draft-ruas-cfrg-pqsm)
+* [Compare Editor's Copy to Individual Draft](https://isakruas.github.io/pqsm/#go.draft-ruas-cfrg-pqsm.diff)
 
 
 ## Contributing
 
 See the
-[guidelines for contributions](https://github.com/isakruas/ecdp/blob/main/CONTRIBUTING.md).
+[guidelines for contributions](https://github.com/isakruas/pqsm/blob/main/CONTRIBUTING.md).
 
 Contributions can be made by creating pull requests.
 The GitHub interface supports creating pull requests using the Edit (✏) button.

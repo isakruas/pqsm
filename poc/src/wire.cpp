@@ -1,10 +1,10 @@
-#include "ecdp/wire.hpp"
+#include "pqsm/wire.hpp"
 
 #include <limits>
 
-#include "ecdp/crypto.hpp"
+#include "pqsm/crypto.hpp"
 
-namespace ecdp {
+namespace pqsm {
 
 namespace {
 void expectLen(std::uint64_t got, std::uint64_t want, const char* what) {
@@ -62,7 +62,7 @@ PrekeyRecord decodePrekeyRecord(Reader& r, const SuiteParams& p) {
 Bytes prekeySignedData(Suite s, const NodeId& owner, std::uint8_t kind, std::uint32_t prekey_id,
                        std::uint64_t not_after, ByteView prekey_pk) {
   Writer w;
-  w.str("ECDP-v1-prekey").u8(0x00).u8(u8(s)).raw(view(owner)).u8(kind).u32(prekey_id).u64(not_after).raw(
+  w.str("PQSM-v1-prekey").u8(0x00).u8(u8(s)).raw(view(owner)).u8(kind).u32(prekey_id).u64(not_after).raw(
       prekey_pk);
   return w.out;
 }
@@ -195,7 +195,7 @@ Bytes encodeSealed(Suite s, const SealedBody& b) {
 
 Bytes sealedInfo(Suite s, const NodeId& receiver, std::uint8_t kind, std::uint32_t prekey_id) {
   Writer w;
-  w.str("ECDP-v1-sealed").u8(0x00).u8(u8(s)).raw(view(receiver)).u8(kind).u32(prekey_id);
+  w.str("PQSM-v1-sealed").u8(0x00).u8(u8(s)).raw(view(receiver)).u8(kind).u32(prekey_id);
   return w.out;
 }
 
@@ -244,7 +244,7 @@ InnerMessage decodeInner(const SuiteParams& p, ByteView pt) {
 Bytes messageSignedData(ByteView envelope_header, ByteView enc, std::uint8_t content_type,
                         const NodeId& sender, ByteView sender_ik, std::uint64_t sequence, ByteView content) {
   Writer w;
-  w.str("ECDP-v1-message").u8(0x00).raw(envelope_header).raw(enc).u8(content_type).raw(view(sender));
+  w.str("PQSM-v1-message").u8(0x00).raw(envelope_header).raw(enc).u8(content_type).raw(view(sender));
   w.raw(sender_ik).u64(sequence).u32(checkedU32(content.size())).raw(content);
   return w.out;
 }
@@ -289,4 +289,4 @@ RequestContent decodeRequest(ByteView c) {
   return q;
 }
 
-}  // namespace ecdp
+}  // namespace pqsm

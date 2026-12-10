@@ -1,4 +1,4 @@
-// An ECDP relay ("Relay Behavior"). Untrusted by design; it stores Prekey
+// A PQSM relay ("Relay Behavior"). Untrusted by design; it stores Prekey
 // Records, answers Fetch with Bundles and forwards Sealed Messages.
 #pragma once
 
@@ -6,9 +6,9 @@
 #include <map>
 #include <set>
 
-#include "ecdp/node.hpp"
+#include "pqsm/node.hpp"
 
-namespace ecdp {
+namespace pqsm {
 
 class Relay {
  public:
@@ -54,4 +54,4 @@ class Relay {
   std::map<NodeId, std::deque<Bytes>> mailbox_;
 };
 
-}  // namespace ecdp
+}  // namespace pqsm
