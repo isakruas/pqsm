@@ -36,7 +36,6 @@ normative:
   RFC8174:
   RFC8032:
   RFC9180:
-  I-D.ietf-hpke-hpke:
   FIPS203:
     title: "Module-Lattice-Based Key-Encapsulation Mechanism Standard"
     target: https://doi.org/10.6028/NIST.FIPS.203
@@ -64,6 +63,7 @@ normative:
       FIPS: "204"
 
 informative:
+  I-D.ietf-hpke-hpke:
   RFC8126:
   RFC9420:
   RFC10073:
@@ -510,10 +510,10 @@ struct {
 
 # Encryption {#encryption}
 
-The Inner Message is encrypted with HPKE {{I-D.ietf-hpke-hpke}} in
-base mode, which for the KDFs of this document is identical to
-{{RFC9180}}, Section 6.1, using the single-shot API, with the KEM, KDF
-and AEAD of the suite:
+The Inner Message is encrypted with HPKE in base mode ({{RFC9180}},
+Section 6.1), using the single-shot API, with the KEM, KDF and AEAD of
+the suite. For the KDFs of this document, this is identical to base
+mode in {{I-D.ietf-hpke-hpke}}, on which {{I-D.ietf-hpke-pq}} builds:
 
 ~~~
 info = "PQSM-v1-sealed" || 0x00 || uint8(Suite) || receiver
