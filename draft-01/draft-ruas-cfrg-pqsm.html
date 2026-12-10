@@ -3225,8 +3225,9 @@ transport.<a href="#section-16-4" class="pilcrow">¶</a></p>
 <p id="section-16-5">Implementations <span class="bcp14">MUST</span> accept messages with a <code>body_length</code> up to 65535
 bytes, and <span class="bcp14">MAY</span> accept larger ones. A node <span class="bcp14">SHOULD</span> split its one-time
 prekeys over several Publish messages so that each <code>body_length</code> is at
-most 65535. How relays discover each other and
-route messages is outside the scope of this document.<a href="#section-16-5" class="pilcrow">¶</a></p>
+most 65535. Relays do not exchange messages with each other: a sender
+reaches the relays of a recipient through the relay list of that
+recipient (<a href="#node-relays" class="auto internal xref">Section 13.1</a>).<a href="#section-16-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="security">
@@ -3237,8 +3238,10 @@ route messages is outside the scope of this document.<a href="#section-16-5" cla
 <p id="section-17-1">The properties below assume that the HPKE construction of each suite is
 IND-CCA2 secure, which <span>[<a href="#I-D.ietf-hpke-pq" class="cite xref">I-D.ietf-hpke-pq</a>]</span> argues holds as long as
 either the post-quantum or the traditional component of the KEM is
-secure; that the signature scheme is strongly unforgeable (for suite
-0x02, as long as either component is); and that SHA-256 is collision
+secure; that the signature scheme is existentially unforgeable under
+chosen-message attack (for suite 0x02, as long as either component is;
+strong unforgeability is not needed, and the composite is not strongly
+unforgeable once one component is broken); and that SHA-256 is collision
 resistant.<a href="#section-17-1" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-17-2">
         <dt id="section-17-2.1">Confidentiality:</dt>
@@ -3629,6 +3632,16 @@ lists, authenticated retrieval with deletion only after
 acknowledgement, end-to-end delivery through a relay, and the
 transport rules. The cryptographic algorithms are abstract in this
 model, which therefore says nothing about their security.<a href="#appendix-A-4.2.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-4.3">
+          <p id="appendix-A-4.3.1">A model of the cryptographic core in CryptoVerif, with computational
+proofs, under the assumptions above, of: the confidentiality of the
+content and of the sender's identity, including forward secrecy for
+one-time prekeys; the authentication of Inner Messages, Prekey
+Records, Rotations, successors, Revocations and Retrieves, with every
+signature context made by the same key; and the separation of these
+contexts. It does not model time, state or the relay rules, which the
+Lean model covers.<a href="#appendix-A-4.3.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
 </section>
