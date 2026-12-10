@@ -1,21 +1,20 @@
 ---
 title: "ECDP: Elliptic Curve Data Protocol"
 abbrev: "ECDP"
-category: std
+category: info
 
 docname: draft-ruas-cfrg-ecdp-latest
-submissiontype: IETF
+submissiontype: IRTF
 number:
 date:
-consensus: true
 v: 3
 area: "IRTF"
 workgroup: "Crypto Forum"
 keyword:
  - peer-to-peer
- - encryption
- - cryptography
- - data protocol
+ - post-quantum
+ - forward secrecy
+ - HPKE
 
 venue:
   group: "Crypto Forum"
@@ -34,178 +33,735 @@ author:
 
 normative:
   RFC2119:
-  RFC5639:
-  RFC4492:
-  RFC6979:
+  RFC8174:
+  RFC8032:
+  RFC9180:
+  I-D.ietf-hpke-pq:
+  FIPS180-4:
+    title: "Secure Hash Standard (SHS)"
+    target: https://doi.org/10.6028/NIST.FIPS.180-4
+    author:
+      org: National Institute of Standards and Technology
+    date: 2015-08
+    seriesinfo:
+      FIPS: 180-4
+  FIPS204:
+    title: "Module-Lattice-Based Digital Signature Standard"
+    target: https://doi.org/10.6028/NIST.FIPS.204
+    author:
+      org: National Institute of Standards and Technology
+    date: 2024-08
+    seriesinfo:
+      FIPS: "204"
+
+informative:
+  RFC8126:
+  RFC9420:
+  I-D.ietf-hpke-hpke:
+  RFC10073:
+  PQXDH:
+    title: "The PQXDH Key Agreement Protocol"
+    target: https://signal.org/docs/specifications/pqxdh/
+    author:
+      org: Signal Messenger
+    date: 2023
 
 --- abstract
 
-This document specifies the Elliptic Curve Data Protocol (ECDP), a peer-to-peer (P2P) communication protocol tailored for decentralized networks. ECDP utilizes elliptic curve cryptography (ECC) for encryption, employs the Elliptic Curve Digital Signature Algorithm (ECDSA) for message authentication, and leverages the Diffie-Hellman key exchange using elliptic curves for secure session initialization. The protocol supports a variety of elliptic curves (e.g., secp256k1, secp384r1) with varying key sizes, and is designed to operate over both TCP and UDP. Additionally, it utilizes SHA-256 or SHA-512 for cryptographic hash verification to ensure message integrity.
+This document specifies the Elliptic Curve Data Protocol (ECDP), an
+asynchronous message protocol for peer-to-peer networks in which nodes
+exchange messages through untrusted relays. Each ECDP message is
+self-contained: it is encrypted with hybrid post-quantum HPKE to a
+single-use prekey of the recipient, signed by the sender inside the
+encryption so that relays do not learn the sender, and protected against
+replay by a signed sequence number. ECDP provides forward secrecy per
+message, confidentiality against quantum-capable attackers who record
+traffic today, and optional post-quantum authentication, using only
+algorithms specified by the IETF and NIST.
 
 --- middle
 
 # Introduction
 
-P2P networks are widely used for data exchange but often face challenges related to security and data integrity. ECDP addresses these issues by implementing strong cryptographic measures and robust authentication mechanisms. ECDP is designed for scalability and security by enabling nodes to communicate indirectly through a network pool.
+Many peer-to-peer systems move messages between nodes that are not
+online at the same time, through relays operated by third parties.
+Such systems need confidentiality and authentication that do not depend
+on the relays, and they increasingly need protection against attackers
+who record traffic today in order to decrypt it with a quantum computer
+later.
 
-To enhance the security and integrity of the messages exchanged, the protocol employs elliptic curve cryptography (ECC) with various well-established curves, as well as the SHA-256 and SHA-512 algorithms for cryptographic hash functions.
+ECDP addresses this setting with self-contained messages: no session is
+established, and each message can be decrypted and authenticated on its
+own. ECDP combines the following existing techniques:
 
-The protocol dynamically supports different ECC key lengths, ensuring flexibility and forward compatibility with future developments in elliptic curve cryptography.
+* Hybrid post-quantum key encapsulation, through the HPKE KEMs of
+  {{I-D.ietf-hpke-pq}}, which remain secure as long as either the
+  post-quantum or the traditional component is secure.
 
-# Terminology
+* Signed one-time prekeys, as in {{PQXDH}}: each message is encrypted
+  to a key pair that the recipient deletes after use, which gives
+  forward secrecy per message without requiring the recipient to be
+  online.
 
-The key words **"MUST"**, **"MUST NOT"**, **"REQUIRED"**, **"SHALL"**, **"SHALL NOT"**, **"SHOULD"**, **"SHOULD NOT"**, **"RECOMMENDED"**, **"MAY"**, and **"OPTIONAL"** in this document are to be interpreted as described in {{RFC2119}}.
+* Sealed sender: the sender's identity and signature are inside the
+  encrypted part, so relays only learn the recipient.
 
-# Goals of the Protocol
+* Ed25519 {{RFC8032}} signatures, optionally combined with ML-DSA
+  {{FIPS204}} for post-quantum authentication.
 
-- The protocol **MUST** facilitate secure communication between nodes through a pool network.
-- The protocol **MUST** ensure data integrity and confidentiality of the messages transmitted.
-- The protocol **MUST** authenticate messages using elliptic curve signature schemes, ensuring their origin and integrity.
-- The protocol **MUST** be extensible and support future advances in cryptographic techniques.
-- The protocol **SHOULD** be scalable, able to operate in decentralized large-scale P2P networks.
-- The protocol **MUST** support multiple key sizes for flexible elliptic curve operations.
+ECDP does not define any new cryptographic primitive. Unlike
+session-based protocols such as MLS {{RFC9420}}, it keeps no state
+shared between sender and recipient other than a sequence number, and
+therefore does not provide post-compromise security
+({{security}}).
 
-# Supported Algorithms
+# Conventions and Definitions
 
-ECDP relies on a variety of standardized and widely used algorithms to ensure secure, authenticated, and efficient communication.
+{::boilerplate bcp14-tagged}
 
-## 4.1 Cryptography
+The following notation is used:
 
-### 4.1.1 Supported Elliptic Curves
+* `||` denotes concatenation of byte strings.
 
-ECDP supports the following elliptic curves for encryption, Diffie-Hellman key exchange, and signing operations (ECDSA):
+* `uint8`, `uint16`, `uint32` and `uint64` denote unsigned integers
+  encoded in network byte order (big-endian) on 1, 2, 4 and 8 bytes.
 
-- **secp192k1**
-- **secp192r1**
-- **secp224k1**
-- **secp224r1**
-- **secp256k1**
-- **secp256r1**
-- **secp384r1**
-- **secp521r1**
+* `SHA256(x)` is the SHA-256 hash {{FIPS180-4}} of the byte string `x`.
 
-Each curve corresponds to a distinct key size. To accommodate different security levels, the protocol includes a parameter for indicating the key size used in message operations. Implementations **MUST** support **secp256k1**, **secp256r1**, and **secp384r1** as a minimum requirement. Support for other curves is **RECOMMENDED** for greater flexibility and stronger cryptography when necessary.
+* `ZERO_ID` is the byte string of 32 zero bytes.
 
-### 4.1.2 Supported Cryptographic Hash Algorithms
+* String literals in double quotes, such as `"ECDP-v1-node-id"`, denote
+  their ASCII encoding, without any terminating byte.
 
-ECDP uses cryptographic hash functions for various integrity checks, including **checksums** and **digital signatures**.
+* To "reject" a message means: discard it, do not change any state, and
+  do not send any response.
 
-Supported hash functions include:
+* "Now" is the current time, in seconds since 1970-01-01T00:00:00Z,
+  excluding leap seconds.
 
-- **SHA-256** (RECOMMENDED)
-- **SHA-512** (OPTIONAL for longer data integrity verification)
+# Overview
 
-Implementations **MUST** support **SHA-256** as a minimum requirement.
+Each node has a long-term identity key pair, used only for signatures.
+A node is identified by its Node Identifier ({{node-id}}), a hash of its
+identity public key.
 
-# Protocol Operation
+A node generates KEM key pairs called prekeys ({{prekeys}}): one signed
+prekey, replaced periodically, and a set of one-time prekeys, each used
+for at most one message. The node signs every prekey with its identity
+key and publishes them to one or more relays.
 
-## Message Types
+To send a message to a node B, a node A:
 
-- **0x01:** Handshake
-- **0x02:** Data Transfer
-- **0x03:** Acknowledgment (Ack)
-- **0x04:** Data Request
+1. obtains from a relay B's identity public key, B's signed prekey and,
+   if available, one of B's one-time prekeys, and verifies their
+   signatures ({{bundles}});
 
-# Message Structure
+2. builds an inner message containing A's identity, a sequence number,
+   the content and A's signature;
 
-## 5.1 Base Message Structure
+3. encrypts the inner message with HPKE to the one-time prekey, or to
+   the signed prekey if no one-time prekey is available, and sends the
+   resulting Sealed Message to a relay, addressed to B's Node
+   Identifier.
 
-The base structure contains fields that are common across various message types, with extensions for specific needs. Messages are routed through a pool network to enhance scalability and security.
+B decrypts the Sealed Message with the corresponding prekey private key,
+verifies A's signature and sequence number, and deletes the one-time
+prekey private key ({{receiving}}).
 
-| Field                   | Description                                                              | Size (bytes) |
-|-------------------------|--------------------------------------------------------------------------|--------------|
-| Protocol Version        | Identifies the version of the ECDP protocol                              | 1            |
-| Message Type            | Indicates the type of message                                            | 1            |
-| Key Size                | Indicates the ECC key size used (e.g., 192, 224, 256, 384, 521 bits)      | 2            |
-| Sender ECC Public Key   | Public key of the sending node                                           | Variable (based on key size) |
-| Receiver ECC Public Key | Public key of the receiving node (if applicable)                         | Variable (based on key size) |
-| Nonce                   | Random number to prevent replay attacks                                  | 8            |
-| Encrypted Data          | Content of the message encrypted using ECC                               | Variable     |
-| Signature               | Digital signature of the sender (ECDSA)                                  | Variable (based on key size)  |
+# Cipher Suites {#suites}
 
-In this structure:
-- **Key Size** is a 2-byte field that indicates the key size in bits (e.g., 192, 224, 256, 384, 521). This allows both endpoints to use flexible key sizes as per their security requirements.
+A suite fixes every algorithm and every size used by a node. It is
+identified by a one-byte Suite value.
 
-## 5.2 Handshake (0x01)
+| Suite | Signature | HPKE KEM | HPKE KDF | HPKE AEAD | Status |
+|:-----:|-----------|----------|----------|-----------|:------:|
+| 0x01 | Ed25519 | MLKEM768-X25519 (0x647A) | HKDF-SHA256 (0x0001) | ChaCha20Poly1305 (0x0003) | MUST |
+| 0x02 | ML-DSA-65 + Ed25519 | MLKEM768-X25519 (0x647A) | HKDF-SHA256 (0x0001) | ChaCha20Poly1305 (0x0003) | SHOULD |
+| 0x03 | Ed25519 | MLKEM768-P256 (0x0050) | HKDF-SHA256 (0x0001) | AES-256-GCM (0x0002) | MAY |
+| 0x04 | ML-DSA-87 + Ed25519 | MLKEM1024-P384 (0x0051) | HKDF-SHA384 (0x0002) | AES-256-GCM (0x0002) | MAY |
+{: #suite-table title="ECDP Suites"}
 
-| Field                   | Description                                                              | Size (bytes) |
-|-------------------------|--------------------------------------------------------------------------|--------------|
-| Protocol Version        | Identifies the version of the ECDP protocol                              | 1            |
-| Message Type            | Set to Handshake (0x01)                                                  | 1            |
-| Key Size                | Indicates the ECC key size used                                          | 2            |
-| Sender ECC Public Key   | Public key of the sending node                                           | Variable     |
-| Receiver ECC Public Key | Public key of the receiving node                                         | Variable     |
-| Nonce                   | Random number to prevent session replay                                  | 8            |
-| Node Identifier         | Unique ID of the node (e.g., hash of the public key)                     | 32           |
-| Node Capability         | Information about bandwidth and supported data types                     | 4            |
-| Signature               | Digital signature of the sender (ECDSA)                                  | Variable     |
+The KEMs are specified in {{I-D.ietf-hpke-pq}}; the KDFs and AEADs in
+{{RFC9180}}. Signature algorithms are specified in {{signatures}}.
 
-## 5.3 Data Transfer (0x02)
+Implementations MUST support suite 0x01 and SHOULD support suite 0x02.
+Suite 0x02 adds post-quantum authentication. Suite 0x03 uses only
+components approved by NIST, for deployments that require them. Suite
+0x04 targets a higher security level.
 
-| Field                   | Description                                                              | Size (bytes) |
-|-------------------------|--------------------------------------------------------------------------|--------------|
-| Protocol Version        | Identifies the version of the ECDP protocol                              | 1            |
-| Message Type            | Set to Data Transfer (0x02)                                              | 1            |
-| Key Size                | Indicates the ECC key size used                                          | 2            |
-| Sender ECC Public Key   | Public key of the sending node                                           | Variable     |
-| Receiver ECC Public Key | Public key of the receiving node                                         | Variable     |
-| Nonce                   | Exclusive random number for the session                                  | 8            |
-| Encrypted Data          | Message content encrypted using ECC                                      | Variable     |
-| Checksum                | Cryptographic hash (SHA-256 or SHA-512) for data integrity verification  | 32 or 64     |
-| Signature               | Digital signature of the sender (ECDSA)                                  | Variable     |
+Each suite determines the following sizes, in bytes:
 
-## 5.4 Acknowledgment (Ack) (0x03)
+| Suite | Nik | Nsig | Npk | Nenc | Nt |
+|:-----:|:---:|:----:|:---:|:----:|:--:|
+| 0x01 | 32 | 64 | 1216 | 1120 | 16 |
+| 0x02 | 1984 | 3373 | 1216 | 1120 | 16 |
+| 0x03 | 32 | 64 | 1249 | 1153 | 16 |
+| 0x04 | 2624 | 4691 | 1665 | 1665 | 16 |
+{: #size-table title="Sizes determined by each suite"}
 
-| Field                   | Description                                                              | Size (bytes) |
-|-------------------------|--------------------------------------------------------------------------|--------------|
-| Protocol Version        | Identifies the version of the ECDP protocol                              | 1            |
-| Message Type            | Set to Acknowledgment (0x03)                                             | 1            |
-| Nonce                   | Random number corresponding to the session                               | 8            |
-| Message Hash            | Hash of the received data message (SHA-256 or SHA-512)                   | 32 or 64     |
-| Status                  | Indicates Success (0x00) or Error (0x01)                                 | 1            |
+Where `Nik` is the size of an identity public key, `Nsig` the size of a
+signature, `Npk` the size of a prekey public key (the KEM's `Npk`),
+`Nenc` the size of an HPKE encapsulated key and `Nt` the size of an AEAD
+authentication tag.
 
-## 5.5 Data Request (0x04)
+A node supports one or more suites, and has a separate identity key
+pair and a separate set of prekeys for each of them. Two nodes can
+communicate only through a suite that both support.
 
-| Field                   | Description                                                              | Size (bytes) |
-|-------------------------|--------------------------------------------------------------------------|--------------|
-| Protocol Version        | Identifies the version of the ECDP protocol                              | 1            |
-| Message Type            | Set to Data Request (0x04)                                               | 1            |
-| Key Size                | Indicates the ECC key size used                                          | 2            |
-| Sender ECC Public Key   | Public key of the requesting node                                        | Variable     |
-| Receiver ECC Public Key | Public key of the data-holding node                                      | Variable     |
-| Nonce                   | Random number for the session                                            | 8            |
-| Data Identifier         | Unique hash or ID of the requested data (using SHA-256, SHA-512)         | 32 or 64     |
-| Signature               | Digital signature of the sender (ECDSA)                                  | Variable     |
+# Signatures {#signatures}
 
-# Security Considerations
+`Sign(sk, msg)` and `Verify(pk, msg, sig)` are defined per suite:
 
-ECDP employs ECC for secure communication between nodes, with messages authenticated through ECDSA. The inclusion of a **Key Size** field allows nodes to negotiate and use varying key lengths based on the curve chosen, ensuring flexibility in security levels.
+Ed25519 (suites 0x01 and 0x03):
+: `Sign` is Ed25519 signing {{RFC8032}}, Section 5.1.6. `Verify` is
+  Ed25519 verification {{RFC8032}}, Section 5.1.7, which rejects
+  signatures whose `S` is not less than the group order; this makes
+  signatures non-malleable. Public keys are 32 bytes and signatures
+  64 bytes.
 
-Nonces are used to prevent replay attacks. The protocol uses the Diffie-Hellman key exchange over elliptic curves for secure session initialization. The following elliptic curves are supported, with corresponding key sizes:
+ML-DSA-65 + Ed25519 (suite 0x02), ML-DSA-87 + Ed25519 (suite 0x04):
+: The identity key pair is a pair of an ML-DSA key pair {{FIPS204}}, of
+  parameter set ML-DSA-65 or ML-DSA-87, and an Ed25519 key pair. The
+  public key is `mldsa_pk || ed25519_pk`. `Sign(sk, msg)` is
+  `ML-DSA.Sign(mldsa_sk, msg, ctx) || Ed25519.Sign(ed25519_sk, msg)`,
+  where ML-DSA is used in its pure form ({{FIPS204}}, Algorithm 2) with
+  the context string `ctx = "ECDP-v1"`. `Verify` succeeds if and only
+  if both component signatures are valid. ML-DSA-65 public keys and
+  signatures are 1952 and 3309 bytes; ML-DSA-87 public keys and
+  signatures are 2592 and 4627 bytes.
 
-- secp192k1 (192-bit)
-- secp192r1 (192-bit)
-- secp224k1 (224-bit)
-- secp224r1 (224-bit)
-- secp256k1 (256-bit) (**RECOMMENDED**)
-- secp256r1 (256-bit) (**RECOMMENDED**)
-- secp384r1 (384-bit) (**RECOMMENDED**)
-- secp521r1 (521-bit)
+Every message signed in ECDP includes the Suite value, so a signature
+produced for one suite is never valid for another. In particular, an
+attacker cannot remove the ML-DSA component of a suite 0x02 signature
+and present the remaining Ed25519 signature as a suite 0x01 signature.
+This construction is related to, but not the same as, the composite
+signatures of {{RFC10073}}.
 
-## Additional Recommendations
+Implementations SHOULD use the hedged variant of ML-DSA signing
+({{FIPS204}}); they MAY use the deterministic variant when no source of
+randomness is available.
 
-- Implementations **SHOULD** regularly update their cryptographic libraries to maintain security against evolving threats.
-- Nodes **MUST** verify the signatures of incoming messages to ensure authenticity.
-- Nonce sizes **MUST** be sufficient (8 bytes at minimum) to prevent replay attacks.
-- It is **RECOMMENDED** that nodes securely store their private keys using encryption and protected hardware when possible to prevent unauthorized access.
+# Node Identifiers {#node-id}
+
+The Node Identifier of a node, for a suite, is:
+
+~~~
+NodeID = SHA256("ECDP-v1-node-id" || 0x00 || uint8(Suite) || IK)
+~~~
+
+where `IK` is the node's encoded identity public key for that suite. A
+Node Identifier is always 32 bytes.
+
+The value `ZERO_ID` is reserved and is never a valid Node Identifier. A
+node whose computed Node Identifier equals `ZERO_ID` MUST generate a new
+identity key pair.
+
+# Prekeys {#prekeys}
+
+A prekey is an HPKE KEM key pair of the suite's KEM, generated with the
+KEM's `GenerateKeyPair` function. Each prekey has:
+
+* a kind: 0x01 for the signed prekey, 0x02 for a one-time prekey;
+
+* an identifier `prekey_id`, a `uint32` chosen by the owner, unique
+  among all prekeys ever generated by the owner for the suite;
+
+* an expiry time `not_after`, a `uint64` in seconds.
+
+A node has exactly one current signed prekey per suite. It SHOULD
+replace it at least every 7 days, and MUST NOT give it a `not_after`
+more than 30 days in the future. After replacing a signed prekey, a node
+SHOULD keep its private key for no more than 30 days, to receive
+messages that were in transit, and MUST then delete it.
+
+A node maintains a set of one-time prekeys per suite. It deletes the
+private key of a one-time prekey when it accepts a message encrypted to
+it ({{receiving}}), or when the prekey expires.
+
+## Prekey Records
+
+A prekey is published as a Prekey Record:
+
+~~~
+struct {
+  uint8  kind;
+  uint32 prekey_id;
+  uint64 not_after;
+  opaque prekey_pk[Npk];
+  opaque signature[Nsig];
+} PrekeyRecord;
+~~~
+
+`prekey_pk` is the output of the KEM's `SerializePublicKey`.
+`signature` is `Sign(IK_sk, prekey_signed_data)` with:
+
+~~~
+prekey_signed_data = "ECDP-v1-prekey" || 0x00 || uint8(Suite)
+                     || NodeID || uint8(kind) || uint32(prekey_id)
+                     || uint64(not_after) || prekey_pk
+~~~
+
+A Prekey Record of a node with identity public key `IK` and Node
+Identifier `NodeID` is valid if and only if `kind` is 0x01 or 0x02,
+`not_after` is greater than now, `prekey_pk` is a valid public key for
+the KEM (the KEM's `DeserializePublicKey` succeeds), and
+`Verify(IK, prekey_signed_data, signature)` succeeds.
+
+The size of a Prekey Record is `13 + Npk + Nsig` bytes.
+
+# Message Format {#format}
+
+## Outer Header {#header}
+
+Every ECDP message starts with an 8-byte Outer Header:
+
+~~~
+struct {
+  uint8  version;      /* 0x01 */
+  uint8  type;
+  uint8  suite;
+  uint8  flags;        /* 0x00 */
+  uint32 body_length;
+  opaque body[body_length];
+} EcdpMessage;
+~~~
+
+* `version`: this document defines version 0x01.
+
+* `type`: one of the following values:
+
+| Value | Message type | Sent by | Sent to |
+|:-----:|--------------|---------|---------|
+| 0x01 | Sealed Message | Node | Node, through relays |
+| 0x02 | Publish | Node | Relay |
+| 0x03 | Fetch | Node | Relay |
+| 0x04 | Bundle | Relay | Node |
+{: #type-table title="ECDP Message Types"}
+
+* `suite`: the suite of the message.
+
+* `flags`: reserved. Senders MUST set it to 0x00.
+
+* `body_length`: the length of `body`.
+
+The total length of a message is exactly `8 + body_length`. A message
+whose length is different, whose `version` is not 0x01, whose `type` is
+not in {{type-table}}, whose `suite` is not supported, or whose `flags`
+is not 0x00, MUST be rejected by any receiver, node or relay.
+
+Every field of every message has either a size fixed by the suite or an
+explicit length, so each message has exactly one valid parsing. A
+receiver MUST reject a message that contains bytes after the last field
+of its body.
+
+## Sealed Message (0x01) {#sealed}
+
+~~~
+struct {
+  opaque receiver[32];
+  uint8  prekey_kind;
+  uint32 prekey_id;
+  opaque enc[Nenc];
+  opaque ciphertext[body_length - 37 - Nenc];
+} SealedBody;
+~~~
+
+* `receiver`: the Node Identifier of the recipient.
+
+* `prekey_kind`, `prekey_id`: the prekey to which the message is
+  encrypted.
+
+* `enc`, `ciphertext`: the HPKE encapsulated key and ciphertext of the
+  Inner Message ({{inner}}).
+
+The Envelope Header is the first 45 bytes of a Sealed Message: the Outer
+Header, `receiver`, `prekey_kind` and `prekey_id`.
+
+`body_length` MUST be at least `37 + Nenc + Nt + 46 + Nik + Nsig`.
+
+## Inner Message {#inner}
+
+The plaintext of a Sealed Message is an Inner Message:
+
+~~~
+struct {
+  uint8  content_type;
+  opaque sender[32];
+  opaque sender_ik[Nik];
+  uint64 sequence;
+  uint32 content_length;
+  opaque content[content_length];
+  opaque signature[Nsig];
+} InnerMessage;
+~~~
+
+* `content_type`: 0x01 (Data), 0x02 (Acknowledgment) or 0x03 (Data
+  Request).
+
+* `sender`: the Node Identifier of the sender.
+
+* `sender_ik`: the identity public key of the sender.
+
+* `sequence`: the sender's sequence number ({{sequence}}).
+
+* `content`: the content, whose structure depends on `content_type`.
+
+* `signature`: `Sign(sender_ik_sk, message_signed_data)`, with:
+
+~~~
+message_signed_data = "ECDP-v1-message" || 0x00 || EnvelopeHeader
+                      || enc || uint8(content_type) || sender
+                      || sender_ik || uint64(sequence)
+                      || uint32(content_length) || content
+~~~
+
+The signature covers the Envelope Header and `enc`. It is therefore
+bound to the recipient and to this particular encryption: a recipient
+cannot re-encrypt a signed Inner Message to a third party and present it
+as sent by the original sender.
+
+The size of an Inner Message is `46 + Nik + content_length + Nsig`.
+
+The contents are:
+
+Data (0x01):
+: `opaque data_id[32]` followed by the payload, which is the rest of
+  `content`. `content_length` MUST be at least 32. `data_id`
+  identifies the data; in an answer to a Data Request it is the
+  requested identifier.
+
+Acknowledgment (0x02):
+: `uint64 acked_sequence`, `opaque message_hash[32]` and `uint8
+  status`. `content_length` MUST be 41. `acked_sequence` is the
+  `sequence` of the acknowledged Inner Message and `message_hash` is
+  `SHA256` of the complete Sealed Message that carried it. `status` is
+  0x00 (Success), 0x01 (Processing Error) or 0x02 (Not Found).
+
+Data Request (0x03):
+: `opaque data_id[32]`. `content_length` MUST be 32.
+
+## Publish (0x02) {#publish}
+
+~~~
+struct {
+  opaque ik[Nik];
+  PrekeyRecord signed_prekey;
+  uint16 count;
+  PrekeyRecord one_time_prekeys[count];
+} PublishBody;
+~~~
+
+`body_length` MUST be `Nik + 2 + (count + 1) * (13 + Npk + Nsig)`.
+`signed_prekey` MUST have kind 0x01 and every element of
+`one_time_prekeys` MUST have kind 0x02.
+
+## Fetch (0x03) {#fetch}
+
+~~~
+struct {
+  opaque node_id[32];
+} FetchBody;
+~~~
+
+`body_length` MUST be 32.
+
+## Bundle (0x04) {#bundle}
+
+~~~
+struct {
+  opaque ik[Nik];
+  PrekeyRecord signed_prekey;
+  uint8 has_one_time_prekey;
+  PrekeyRecord one_time_prekey[has_one_time_prekey];
+} BundleBody;
+~~~
+
+`has_one_time_prekey` MUST be 0 or 1, and `body_length` MUST be
+`Nik + 1 + (1 + has_one_time_prekey) * (13 + Npk + Nsig)`.
+
+# Encryption {#encryption}
+
+The Inner Message is encrypted with HPKE in base mode ({{RFC9180}},
+Section 6.1) using the single-shot API, with the KEM, KDF and AEAD of
+the suite:
+
+~~~
+info = "ECDP-v1-sealed" || 0x00 || uint8(Suite) || receiver
+       || uint8(prekey_kind) || uint32(prekey_id)
+aad  = EnvelopeHeader
+enc, ciphertext = SealBase(prekey_pk, info, aad, InnerMessage)
+InnerMessage = OpenBase(enc, prekey_sk, info, aad, ciphertext)
+~~~
+
+The Envelope Header contains `body_length`, which the sender computes as
+`37 + Nenc + len(InnerMessage) + Nt` before encrypting. The signature of
+the Inner Message covers `enc` ({{inner}}), so the sender first
+generates `enc` and the HPKE context with `SetupBaseS`, then signs, then
+seals the Inner Message with the context's `Seal` function, exactly
+once; this is equivalent to `SealBase`.
+
+A sender MUST use a new HPKE encapsulation for each message, and MUST
+NOT use an HPKE context to encrypt more than one message.
+
+# Sequence Numbers {#sequence}
+
+Each node has one sequence counter per suite. The `sequence` of each
+Inner Message a node sends MUST be strictly greater than the `sequence`
+of every Inner Message it previously sent with the same identity key,
+including across restarts. A node can meet this requirement by
+persisting its counter, or by deriving it from a clock that never goes
+backwards. A node whose counter reaches 2^64 - 1 MUST generate a new
+identity key pair.
+
+# Node State
+
+For each supported suite, a node holds:
+
+* its identity key pair and Node Identifier;
+
+* its signed prekeys and one-time prekeys that have not been deleted,
+  with their private keys;
+
+* its sequence counter;
+
+* a peer table, mapping a Node Identifier to a peer record containing
+  the peer's identity public key and `last_sequence`, the `sequence` of
+  the last Inner Message accepted from that peer.
+
+# Receiving a Sealed Message {#receiving}
+
+A node processing a received byte string `M` MUST perform the following
+steps, in this order. If any step says to reject, the node rejects the
+message and stops.
+
+1. If `M` is shorter than 8 bytes, or its Outer Header is not valid
+   ({{header}}), reject.
+
+2. If `type` is not 0x01, process the message as specified in
+   {{bundles}} instead.
+
+3. If `body_length` is less than `37 + Nenc + Nt + 46 + Nik + Nsig`,
+   reject. Parse the Sealed Message.
+
+4. If `receiver` is not the node's own Node Identifier for `suite`,
+   reject.
+
+5. If the node holds no prekey private key of kind `prekey_kind` and
+   identifier `prekey_id` for `suite`, reject.
+
+6. Compute `info` and `aad` and decrypt the Inner Message with
+   `OpenBase` ({{encryption}}). If decryption fails, reject.
+
+7. Parse the Inner Message. If `content_type` is not 0x01, 0x02 or
+   0x03, if the Inner Message length is not
+   `46 + Nik + content_length + Nsig`, or if `content_length` does not
+   meet the constraint of `content_type`, reject.
+
+8. If `sender` is not `SHA256("ECDP-v1-node-id" || 0x00 ||
+   uint8(suite) || sender_ik)`, or `sender` is `ZERO_ID` or the node's
+   own Node Identifier, reject.
+
+9. If `Verify(sender_ik, message_signed_data, signature)` fails,
+   reject.
+
+10. If the peer table has a record for `sender` and `sequence` is not
+    greater than its `last_sequence`, reject.
+
+11. If `content_type` is Acknowledgment and `status` is not 0x00, 0x01
+    or 0x02, reject.
+
+12. Accept the message:
+
+    * If `prekey_kind` is 0x02, delete the private key of the one-time
+      prekey `prekey_id`.
+
+    * Create the peer record for `sender` with `sender_ik`, if it does
+      not exist, and set its `last_sequence` to `sequence`.
+
+    * Deliver `sender`, `content_type` and `content` to the
+      application.
+
+A node changes its state only in step 12. A rejected message therefore
+never changes the state, and each Inner Message is accepted at most once
+({{security}}).
+
+Since a Node Identifier is the hash of the identity public key, an
+existing peer record always contains the same identity public key as
+any later accepted message from that peer.
+
+# Relays and Prekey Distribution {#bundles}
+
+## Relay Behavior
+
+A relay stores Prekey Records and forwards Sealed Messages. Relays are
+not trusted for any security property of ECDP.
+
+On receiving a Publish message, a relay MUST compute `NodeID` from
+`suite` and `ik`, and MUST discard every Prekey Record that is not valid
+for that `ik` and `NodeID`. It stores the valid signed prekey if its
+`not_after` is later than that of the signed prekey it currently stores
+for that node, and stores the valid one-time prekeys whose
+`prekey_id` it has never stored for that node before.
+
+On receiving a Fetch message for a Node Identifier and suite for which
+it stores a signed prekey, a relay answers with a Bundle containing the
+identity public key, the signed prekey and, if it has one, a one-time
+prekey. A relay MUST remove a one-time prekey from its storage when it
+includes it in a Bundle, and MUST NOT include the same one-time prekey
+in two Bundles. A relay that stores no signed prekey for that node does
+not answer.
+
+A relay forwards each Sealed Message towards the node identified by its
+`receiver`. It MAY store Sealed Messages for nodes that are offline. A
+relay MUST NOT modify a message.
+
+## Processing a Bundle
+
+A node that receives a Bundle in answer to a Fetch for Node Identifier
+`N` and suite `X` MUST reject it unless its `suite` is `X`,
+`SHA256("ECDP-v1-node-id" || 0x00 ||
+uint8(suite) || ik)` equals `N`, the signed prekey is a valid Prekey
+Record of kind 0x01, and the one-time prekey, if present, is a valid
+Prekey Record of kind 0x02 ({{prekeys}}).
+
+## Sending a Sealed Message
+
+To send content to node `N`, a sender:
+
+1. obtains a valid Bundle for `N`;
+
+2. selects the one-time prekey of the Bundle if there is one, and the
+   signed prekey otherwise;
+
+3. increments its sequence counter, builds the Inner Message and
+   encrypts it ({{encryption}}).
+
+A sender MUST NOT encrypt two messages to the same one-time prekey. A
+sender MAY reuse the signed prekey of a Bundle for several messages
+until its `not_after`.
+
+# Message Exchanges
+
+* A node answers a Data Request with a Data message whose `data_id` is
+  the requested identifier, or with an Acknowledgment with status Not
+  Found.
+
+* A node MAY answer an accepted Data message or Data Request with an
+  Acknowledgment. Nodes MUST NOT acknowledge an Acknowledgment, and MUST
+  NOT send any response to a rejected message.
+
+* To answer, a node obtains a Bundle of the sender, using the Node
+  Identifier of the accepted Inner Message.
+
+# Transport
+
+Over a stream transport such as TCP, each ECDP message is preceded by
+its length as a `uint32`. Over a datagram transport such as UDP, each
+datagram carries exactly one ECDP message; a message that does not fit
+in one datagram MUST be sent over a stream transport.
+
+Implementations MUST accept messages with a `body_length` up to 65535
+bytes, and MAY accept larger ones. How relays discover each other and
+route messages is outside the scope of this document.
+
+# Security Considerations {#security}
+
+The properties below assume that the HPKE construction of each suite is
+IND-CCA2 secure, which {{I-D.ietf-hpke-pq}} argues holds as long as
+either the post-quantum or the traditional component of the KEM is
+secure; that the signature scheme is strongly unforgeable (for hybrid
+suites, as long as either component is); and that SHA-256 is collision
+resistant.
+
+Confidentiality:
+: The content of a Sealed Message can only be read with the private key
+  of the prekey it is encrypted to. Because the KEMs are hybrid, an
+  attacker who records messages today and later obtains a quantum
+  computer cannot decrypt them, as long as ML-KEM is secure.
+
+Forward secrecy:
+: Once the recipient has deleted the private key of a prekey, a message
+  encrypted to it remains confidential even if all the recipient's
+  other keys are later compromised. For one-time prekeys, this happens
+  when the message is accepted; for signed prekeys, at the latest 30
+  days after the prekey is replaced. Messages encrypted to a signed
+  prekey therefore have weaker forward secrecy, and nodes SHOULD
+  publish enough one-time prekeys to cover their expected traffic.
+
+Authentication:
+: A node accepts an Inner Message with sender `S` only if it carries a
+  valid signature under the identity key whose hash is `S`. The
+  signature covers the recipient's Node Identifier and the encapsulated
+  key, which prevents its reuse in another Sealed Message. Prekeys are
+  signed, so a relay cannot substitute its own prekey. With suites 0x02
+  and 0x04, authentication also resists quantum-capable attackers, as
+  long as ML-DSA is secure.
+
+Replay protection:
+: A node accepts an Inner Message only if its signed `sequence` is
+  greater than that of every Inner Message previously accepted from the
+  same sender. A replayed Sealed Message is therefore rejected, and a
+  message to a one-time prekey cannot even be decrypted a second time.
+  HPKE itself does not protect against replay ({{I-D.ietf-hpke-hpke}});
+  ECDP uses a new HPKE context for every message.
+
+Sender privacy:
+: Relays see the recipient, the prekey identifier, the size and the
+  timing of each Sealed Message, but not the sender, which is only
+  inside the encryption. A relay can still link the node that fetched a
+  one-time prekey to the Sealed Message that uses it, for example
+  through network addresses; senders that need stronger anonymity
+  SHOULD fetch Bundles and send messages through an anonymity network.
+
+The first message accepted from a peer is trusted on first use: ECDP
+binds a Node Identifier to an identity key, but not to any real-world
+identity. Applications that need such a binding MUST distribute Node
+Identifiers through an authenticated channel.
+
+ECDP does not provide post-compromise security: an attacker who obtains
+a node's identity private key can impersonate it until the node stops
+using that key, and an attacker who obtains its prekey private keys can
+decrypt the messages encrypted to them that the node has not yet
+received. Applications that need post-compromise security should use a
+session protocol with continuous key updates, such as MLS {{RFC9420}}.
+
+A relay can drop, delay or reorder messages, and can withhold one-time
+prekeys so that senders fall back to the signed prekey. It cannot make
+a node accept a modified or replayed message. A relay that hands out
+the same one-time prekey twice only causes the second message to be
+rejected, since the recipient deletes the private key after the first.
+
+A recipient decrypts a Sealed Message before it can authenticate the
+sender, so an attacker can make it perform one decapsulation and one
+decryption per message without knowing any key. A recipient never
+changes its state for a message that fails authentication: in
+particular, it does not delete a one-time prekey, so an attacker cannot
+exhaust one-time prekeys by sending forged messages.
+
+Nodes SHOULD store private keys in protected storage, such as a hardware
+security module, when available.
 
 # IANA Considerations
 
-This document has no actions directed at IANA at this time. However, if future protocol updates require additional message types, code points, or other attributes, a registration with IANA **MAY** be required.
+IANA is requested to create a new registry group "Elliptic Curve Data
+Protocol (ECDP)" with the following registries, all using the
+"Specification Required" policy {{RFC8126}}.
+
+ECDP Message Types:
+: Initial contents in {{type-table}}. Values 0x00 and 0xFF are reserved.
+
+ECDP Suites:
+: Initial contents in {{suite-table}} and {{size-table}}. Value 0x00 is
+  reserved.
+
+ECDP Content Types:
+: 0x01 Data, 0x02 Acknowledgment, 0x03 Data Request. Value 0x00 is
+  reserved.
 
 --- back
 
 # Acknowledgments
 {:numbered="false"}
 
-The authors acknowledge the valuable contributions of cryptographic and P2P networking experts. Special thanks to those who provided feedback on elliptic curve performance and secure key storage recommendations.
+The author thanks the members of the Crypto Forum Research Group for
+their feedback.
