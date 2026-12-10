@@ -16,7 +16,8 @@ encryption so that relays do not learn the sender, and protected against
 replay by a signed sequence number. PQSM provides forward secrecy per
 message, confidentiality against quantum-capable attackers who record
 traffic today, and optional post-quantum authentication, using only
-algorithms specified by the IETF and NIST. 
+algorithms specified by the IETF and NIST. A node can revoke or replace
+its identity key with a signed message that any party can verify. 
     " name="description">
 <meta content="xml2rfc 3.35.0" name="generator">
 <meta content="peer-to-peer" name="keyword">
@@ -1097,7 +1098,8 @@ encryption so that relays do not learn the sender, and protected against
 replay by a signed sequence number. PQSM provides forward secrecy per
 message, confidentiality against quantum-capable attackers who record
 traffic today, and optional post-quantum authentication, using only
-algorithms specified by the IETF and NIST.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
+algorithms specified by the IETF and NIST. A node can revoke or replace
+its identity key with a signed message that any party can verify.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
 </section>
 <section class="note rfcEditorRemove" id="section-note.1">
       <h2 id="name-about-this-document">
@@ -1162,12 +1164,17 @@ algorithms specified by the IETF and NIST.<a href="#section-abstract-1" class="p
 <nav class="toc"><ul class="compact toc ulBare ulEmpty">
 <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.1">
             <p id="section-toc.1-1.1.1" class="keepWithNext"><a href="#section-1" class="auto internal xref">1</a>.  <a href="#name-introduction" class="internal xref">Introduction</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.1.2.1">
+                <p id="section-toc.1-1.1.2.1.1" class="keepWithNext"><a href="#section-1.1" class="auto internal xref">1.1</a>.  <a href="#name-motivation-and-relation-to-" class="internal xref">Motivation and Relation to Other Protocols</a></p>
+</li>
+            </ul>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.2">
             <p id="section-toc.1-1.2.1" class="keepWithNext"><a href="#section-2" class="auto internal xref">2</a>.  <a href="#name-conventions-and-definitions" class="internal xref">Conventions and Definitions</a></p>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.3">
-            <p id="section-toc.1-1.3.1" class="keepWithNext"><a href="#section-3" class="auto internal xref">3</a>.  <a href="#name-overview" class="internal xref">Overview</a></p>
+            <p id="section-toc.1-1.3.1"><a href="#section-3" class="auto internal xref">3</a>.  <a href="#name-overview" class="internal xref">Overview</a></p>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4">
             <p id="section-toc.1-1.4.1"><a href="#section-4" class="auto internal xref">4</a>.  <a href="#name-cipher-suites" class="internal xref">Cipher Suites</a></p>
@@ -1199,13 +1206,30 @@ algorithms specified by the IETF and NIST.<a href="#section-abstract-1" class="p
                 <p id="section-toc.1-1.8.2.3.1"><a href="#section-8.3" class="auto internal xref">8.3</a>.  <a href="#name-inner-message" class="internal xref">Inner Message</a></p>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8.2.4">
-                <p id="section-toc.1-1.8.2.4.1"><a href="#section-8.4" class="auto internal xref">8.4</a>.  <a href="#name-publish-0x02" class="internal xref">Publish (0x02)</a></p>
+                <p id="section-toc.1-1.8.2.4.1"><a href="#section-8.4" class="auto internal xref">8.4</a>.  <a href="#name-relay-addresses-and-contact" class="internal xref">Relay Addresses and Contacts</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8.2.4.2.1">
+                    <p id="section-toc.1-1.8.2.4.2.1.1"><a href="#section-8.4.1" class="auto internal xref">8.4.1</a>.  <a href="#name-contacts" class="internal xref">Contacts</a></p>
+</li>
+                </ul>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8.2.5">
-                <p id="section-toc.1-1.8.2.5.1"><a href="#section-8.5" class="auto internal xref">8.5</a>.  <a href="#name-fetch-0x03" class="internal xref">Fetch (0x03)</a></p>
+                <p id="section-toc.1-1.8.2.5.1"><a href="#section-8.5" class="auto internal xref">8.5</a>.  <a href="#name-publish-0x02" class="internal xref">Publish (0x02)</a></p>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8.2.6">
-                <p id="section-toc.1-1.8.2.6.1"><a href="#section-8.6" class="auto internal xref">8.6</a>.  <a href="#name-bundle-0x04" class="internal xref">Bundle (0x04)</a></p>
+                <p id="section-toc.1-1.8.2.6.1"><a href="#section-8.6" class="auto internal xref">8.6</a>.  <a href="#name-fetch-0x03" class="internal xref">Fetch (0x03)</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8.2.7">
+                <p id="section-toc.1-1.8.2.7.1"><a href="#section-8.7" class="auto internal xref">8.7</a>.  <a href="#name-retrieval-messages-0x07-to-" class="internal xref">Retrieval Messages (0x07 to 0x0B)</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8.2.8">
+                <p id="section-toc.1-1.8.2.8.1"><a href="#section-8.8" class="auto internal xref">8.8</a>.  <a href="#name-bundle-0x04" class="internal xref">Bundle (0x04)</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8.2.9">
+                <p id="section-toc.1-1.8.2.9.1"><a href="#section-8.9" class="auto internal xref">8.9</a>.  <a href="#name-revocation-0x05" class="internal xref">Revocation (0x05)</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8.2.10">
+                <p id="section-toc.1-1.8.2.10.1"><a href="#section-8.10" class="auto internal xref">8.10</a>. <a href="#name-rotation-0x06" class="internal xref">Rotation (0x06)</a></p>
 </li>
             </ul>
 </li>
@@ -1225,44 +1249,67 @@ algorithms specified by the IETF and NIST.<a href="#section-abstract-1" class="p
             <p id="section-toc.1-1.13.1"><a href="#section-13" class="auto internal xref">13</a>. <a href="#name-relays-and-prekey-distribut" class="internal xref">Relays and Prekey Distribution</a></p>
 <ul class="compact toc ulBare ulEmpty">
 <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13.2.1">
-                <p id="section-toc.1-1.13.2.1.1"><a href="#section-13.1" class="auto internal xref">13.1</a>.  <a href="#name-relay-behavior" class="internal xref">Relay Behavior</a></p>
+                <p id="section-toc.1-1.13.2.1.1"><a href="#section-13.1" class="auto internal xref">13.1</a>.  <a href="#name-relays-of-a-node" class="internal xref">Relays of a Node</a></p>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13.2.2">
-                <p id="section-toc.1-1.13.2.2.1"><a href="#section-13.2" class="auto internal xref">13.2</a>.  <a href="#name-processing-a-bundle" class="internal xref">Processing a Bundle</a></p>
+                <p id="section-toc.1-1.13.2.2.1"><a href="#section-13.2" class="auto internal xref">13.2</a>.  <a href="#name-relay-behavior" class="internal xref">Relay Behavior</a></p>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13.2.3">
-                <p id="section-toc.1-1.13.2.3.1"><a href="#section-13.3" class="auto internal xref">13.3</a>.  <a href="#name-sending-a-sealed-message" class="internal xref">Sending a Sealed Message</a></p>
+                <p id="section-toc.1-1.13.2.3.1"><a href="#section-13.3" class="auto internal xref">13.3</a>.  <a href="#name-retrieving-stored-messages" class="internal xref">Retrieving Stored Messages</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13.2.4">
+                <p id="section-toc.1-1.13.2.4.1"><a href="#section-13.4" class="auto internal xref">13.4</a>.  <a href="#name-retirement-messages-at-a-re" class="internal xref">Retirement Messages at a Relay</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13.2.5">
+                <p id="section-toc.1-1.13.2.5.1"><a href="#section-13.5" class="auto internal xref">13.5</a>.  <a href="#name-processing-a-bundle" class="internal xref">Processing a Bundle</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13.2.6">
+                <p id="section-toc.1-1.13.2.6.1"><a href="#section-13.6" class="auto internal xref">13.6</a>.  <a href="#name-sending-a-sealed-message" class="internal xref">Sending a Sealed Message</a></p>
 </li>
             </ul>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.14">
-            <p id="section-toc.1-1.14.1"><a href="#section-14" class="auto internal xref">14</a>. <a href="#name-message-exchanges" class="internal xref">Message Exchanges</a></p>
-</li>
-          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.15">
-            <p id="section-toc.1-1.15.1"><a href="#section-15" class="auto internal xref">15</a>. <a href="#name-transport" class="internal xref">Transport</a></p>
-</li>
-          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.16">
-            <p id="section-toc.1-1.16.1"><a href="#section-16" class="auto internal xref">16</a>. <a href="#name-security-considerations" class="internal xref">Security Considerations</a></p>
-</li>
-          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.17">
-            <p id="section-toc.1-1.17.1"><a href="#section-17" class="auto internal xref">17</a>. <a href="#name-iana-considerations" class="internal xref">IANA Considerations</a></p>
-</li>
-          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.18">
-            <p id="section-toc.1-1.18.1"><a href="#section-18" class="auto internal xref">18</a>. <a href="#name-references" class="internal xref">References</a></p>
+            <p id="section-toc.1-1.14.1"><a href="#section-14" class="auto internal xref">14</a>. <a href="#name-retiring-an-identity-key" class="internal xref">Retiring an Identity Key</a></p>
 <ul class="compact toc ulBare ulEmpty">
-<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.18.2.1">
-                <p id="section-toc.1-1.18.2.1.1"><a href="#section-18.1" class="auto internal xref">18.1</a>.  <a href="#name-normative-references" class="internal xref">Normative References</a></p>
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.14.2.1">
+                <p id="section-toc.1-1.14.2.1.1"><a href="#section-14.1" class="auto internal xref">14.1</a>.  <a href="#name-retirement-status" class="internal xref">Retirement Status</a></p>
 </li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.18.2.2">
-                <p id="section-toc.1-1.18.2.2.1"><a href="#section-18.2" class="auto internal xref">18.2</a>.  <a href="#name-informative-references" class="internal xref">Informative References</a></p>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.14.2.2">
+                <p id="section-toc.1-1.14.2.2.1"><a href="#section-14.2" class="auto internal xref">14.2</a>.  <a href="#name-retiring-ones-own-identity-" class="internal xref">Retiring One's Own Identity Key</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.14.2.3">
+                <p id="section-toc.1-1.14.2.3.1"><a href="#section-14.3" class="auto internal xref">14.3</a>.  <a href="#name-processing-a-retirement-mes" class="internal xref">Processing a Retirement Message</a></p>
 </li>
             </ul>
 </li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.15">
+            <p id="section-toc.1-1.15.1"><a href="#section-15" class="auto internal xref">15</a>. <a href="#name-message-exchanges" class="internal xref">Message Exchanges</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.16">
+            <p id="section-toc.1-1.16.1"><a href="#section-16" class="auto internal xref">16</a>. <a href="#name-transport" class="internal xref">Transport</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.17">
+            <p id="section-toc.1-1.17.1"><a href="#section-17" class="auto internal xref">17</a>. <a href="#name-security-considerations" class="internal xref">Security Considerations</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.18">
+            <p id="section-toc.1-1.18.1"><a href="#section-18" class="auto internal xref">18</a>. <a href="#name-iana-considerations" class="internal xref">IANA Considerations</a></p>
+</li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.19">
-            <p id="section-toc.1-1.19.1"><a href="#appendix-A" class="auto internal xref"></a><a href="#name-acknowledgments" class="internal xref">Acknowledgments</a></p>
+            <p id="section-toc.1-1.19.1"><a href="#section-19" class="auto internal xref">19</a>. <a href="#name-references" class="internal xref">References</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.19.2.1">
+                <p id="section-toc.1-1.19.2.1.1"><a href="#section-19.1" class="auto internal xref">19.1</a>.  <a href="#name-normative-references" class="internal xref">Normative References</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.19.2.2">
+                <p id="section-toc.1-1.19.2.2.1"><a href="#section-19.2" class="auto internal xref">19.2</a>.  <a href="#name-informative-references" class="internal xref">Informative References</a></p>
+</li>
+            </ul>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.20">
-            <p id="section-toc.1-1.20.1"><a href="#appendix-B" class="auto internal xref"></a><a href="#name-authors-address" class="internal xref">Author's Address</a></p>
+            <p id="section-toc.1-1.20.1"><a href="#appendix-A" class="auto internal xref">Appendix A</a>.  <a href="#name-implementation-status" class="internal xref">Implementation Status</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.21">
+            <p id="section-toc.1-1.21.1"><a href="#appendix-B" class="auto internal xref"></a><a href="#name-authors-address" class="internal xref">Author's Address</a></p>
 </li>
         </ul>
 </nav>
@@ -1302,12 +1349,95 @@ encrypted part, so relays only learn the recipient.<a href="#section-1-3.3.1" cl
           <p id="section-1-3.4.1">Ed25519 <span>[<a href="#RFC8032" class="cite xref">RFC8032</a>]</span> signatures, optionally combined with ML-DSA
 <span>[<a href="#FIPS204" class="cite xref">FIPS204</a>]</span> for post-quantum authentication.<a href="#section-1-3.4.1" class="pilcrow">¶</a></p>
 </li>
+        <li class="normal" id="section-1-3.5">
+          <p id="section-1-3.5.1">Signed retirement of identity keys: a node declares that its identity
+key is revoked, or replaced by a new one, in a message that any party
+can verify and that relays distribute (<a href="#retirement" class="auto internal xref">Section 14</a>).<a href="#section-1-3.5.1" class="pilcrow">¶</a></p>
+</li>
       </ul>
-<p id="section-1-4">PQSM does not define any new cryptographic primitive. Unlike
-session-based protocols such as MLS <span>[<a href="#RFC9420" class="cite xref">RFC9420</a>]</span>, it keeps no state
-shared between sender and recipient other than a sequence number, and
-therefore does not provide post-compromise security
-(<a href="#security" class="auto internal xref">Section 16</a>).<a href="#section-1-4" class="pilcrow">¶</a></p>
+<p id="section-1-4">PQSM does not define any new cryptographic primitive.<a href="#section-1-4" class="pilcrow">¶</a></p>
+<div id="motivation">
+<section id="section-1.1">
+        <h3 id="name-motivation-and-relation-to-">
+<a href="#section-1.1" class="section-number selfRef">1.1. </a><a href="#name-motivation-and-relation-to-" class="section-name selfRef">Motivation and Relation to Other Protocols</a>
+        </h3>
+<p id="section-1.1-1">PQSM is intended for systems in which a node cannot rely on a session
+with each of its peers: nodes exchange messages rarely and with many
+different peers, are seldom online at the same time, and receive
+messages from relays late, out of order or more than once. In such
+systems, a protocol that needs both ends to keep a session state in
+step fails when messages do not arrive in order, or when one end has
+to restore its state from a backup. Examples are:<a href="#section-1.1-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-1.1-2.1">
+            <p id="section-1.1-2.1.1">Data exchange between organizations through message brokers or
+queues that a third party operates: each system sends records to
+many others, the broker can delay or redeliver them, and the broker
+must learn neither the content nor which system sent it.<a href="#section-1.1-2.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-1.1-2.2">
+            <p id="section-1.1-2.2.1">Devices in the field, such as sensors or remote stations, that are
+connected only from time to time over unreliable IP links, and that
+exchange messages with a central system and with each other through
+relays.<a href="#section-1.1-2.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-1.1-2.3">
+            <p id="section-1.1-2.3.1">Networks of independent relays that store messages for nodes which
+are offline, where a node fetches what was addressed to it when it
+is next connected.<a href="#section-1.1-2.3.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<p id="section-1.1-3">The first is the main use case of this document.<a href="#section-1.1-3" class="pilcrow">¶</a></p>
+<p id="section-1.1-4">A PQSM message therefore depends on no earlier message. The state that
+a recipient keeps for a sender is its identity key, the last sequence
+number and its retirement status, which the recipient must not lose;
+the only state shared through relays is the recipient's prekeys.<a href="#section-1.1-4" class="pilcrow">¶</a></p>
+<p id="section-1.1-5">Existing protocols cover parts of this:<a href="#section-1.1-5" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-1.1-6.1">
+            <p id="section-1.1-6.1.1">OpenPGP <span>[<a href="#RFC9580" class="cite xref">RFC9580</a>]</span>, with its post-quantum algorithms
+<span>[<a href="#I-D.ietf-openpgp-pqc" class="cite xref">I-D.ietf-openpgp-pqc</a>]</span>, also needs no session. It encrypts to a
+long-term key, so it has no forward secrecy, and it does not hide the
+sender from the parties that carry the message.<a href="#section-1.1-6.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-1.1-6.2">
+            <p id="section-1.1-6.2.1">The Signal protocols (<span>[<a href="#PQXDH" class="cite xref">PQXDH</a>]</span> followed by the Double Ratchet
+<span>[<a href="#DOUBLE-RATCHET" class="cite xref">DOUBLE-RATCHET</a>]</span>) and MLS <span>[<a href="#RFC9420" class="cite xref">RFC9420</a>]</span> provide forward secrecy and
+recover from a compromise at each message, but they do so with a
+session state at both ends. The first message of <span>[<a href="#PQXDH" class="cite xref">PQXDH</a>]</span>, before
+any session exists, is close to a PQSM message.<a href="#section-1.1-6.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-1.1-6.3">
+            <p id="section-1.1-6.3.1">HPKE <span>[<a href="#RFC9180" class="cite xref">RFC9180</a>]</span> with the KEMs of <span>[<a href="#I-D.ietf-hpke-pq" class="cite xref">I-D.ietf-hpke-pq</a>]</span> is the
+encryption that PQSM uses. HPKE alone defines no prekeys, no sender
+authentication for these KEMs, no replay protection and no key
+distribution.<a href="#section-1.1-6.3.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<p id="section-1.1-7">PQSM is the combination of these parts for the case without sessions.
+This has a cost, which a session protocol does not have:<a href="#section-1.1-7" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-1.1-8.1">
+            <p id="section-1.1-8.1.1">Each message carries a KEM encapsulation, the sender's identity key
+and a signature: at least 1322 bytes for suite 0x01 and 6583 bytes for
+suite 0x02 (<a href="#transport" class="auto internal xref">Section 16</a>).<a href="#section-1.1-8.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-1.1-8.2">
+            <p id="section-1.1-8.2.1">A sender needs a new one-time prekey of the recipient for each
+message, which it fetches from a relay; without one, the message has
+weaker forward secrecy (<a href="#security" class="auto internal xref">Section 17</a>).<a href="#section-1.1-8.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-1.1-8.3">
+            <p id="section-1.1-8.3.1">Recovery from a compromise happens when keys are replaced, not at
+each message (<a href="#security" class="auto internal xref">Section 17</a>).<a href="#section-1.1-8.3.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-1.1-8.4">
+            <p id="section-1.1-8.4.1">Messages are signed, so a recipient can prove to a third party what
+a sender sent (<a href="#security" class="auto internal xref">Section 17</a>).<a href="#section-1.1-8.4.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+</section>
+</div>
 </section>
 </div>
 <div id="conventions-and-definitions">
@@ -1366,13 +1496,16 @@ identity public key.<a href="#section-3-1" class="pilcrow">¶</a></p>
 <p id="section-3-2">A node generates KEM key pairs called prekeys (<a href="#prekeys" class="auto internal xref">Section 7</a>): one signed
 prekey, replaced periodically, and a set of one-time prekeys, each used
 for at most one message. The node signs every prekey with its identity
-key and publishes them to one or more relays.<a href="#section-3-2" class="pilcrow">¶</a></p>
+key and publishes them to the relays of its relay list, where it also
+retrieves the messages addressed to it (<a href="#node-relays" class="auto internal xref">Section 13.1</a>). Nodes learn
+each other's Node Identifier and relays from a Contact
+(<a href="#contacts" class="auto internal xref">Section 8.4.1</a>).<a href="#section-3-2" class="pilcrow">¶</a></p>
 <p id="section-3-3">To send a message to a node B, a node A:<a href="#section-3-3" class="pilcrow">¶</a></p>
 <ol start="1" type="1" class="normal type-1" id="section-3-4">
 <li id="section-3-4.1">
-          <p id="section-3-4.1.1">obtains from a relay B's identity public key, B's signed prekey and,
-if available, one of B's one-time prekeys, and verifies their
-signatures (<a href="#bundles" class="auto internal xref">Section 13</a>);<a href="#section-3-4.1.1" class="pilcrow">¶</a></p>
+          <p id="section-3-4.1.1">obtains from one of B's relays B's identity public key, B's signed
+prekey and, if available, one of B's one-time prekeys, and verifies
+their signatures (<a href="#bundles" class="auto internal xref">Section 13</a>);<a href="#section-3-4.1.1" class="pilcrow">¶</a></p>
 </li>
         <li id="section-3-4.2">
           <p id="section-3-4.2.1">builds an inner message containing A's identity, a sequence number,
@@ -1381,13 +1514,18 @@ the content and A's signature;<a href="#section-3-4.2.1" class="pilcrow">¶</a><
         <li id="section-3-4.3">
           <p id="section-3-4.3.1">encrypts the inner message with HPKE to the one-time prekey, or to
 the signed prekey if no one-time prekey is available, and sends the
-resulting Sealed Message to a relay, addressed to B's Node
-Identifier.<a href="#section-3-4.3.1" class="pilcrow">¶</a></p>
+resulting Sealed Message, addressed to B's Node Identifier, to the
+relay that gave it B's prekeys.<a href="#section-3-4.3.1" class="pilcrow">¶</a></p>
 </li>
       </ol>
-<p id="section-3-5">B decrypts the Sealed Message with the corresponding prekey private key,
-verifies A's signature and sequence number, and deletes the one-time
-prekey private key (<a href="#receiving" class="auto internal xref">Section 12</a>).<a href="#section-3-5" class="pilcrow">¶</a></p>
+<p id="section-3-5">B retrieves the Sealed Message from the relay, decrypts it with the
+corresponding prekey private key, verifies A's signature and sequence
+number, and deletes the one-time prekey private key (<a href="#receiving" class="auto internal xref">Section 12</a>).<a href="#section-3-5" class="pilcrow">¶</a></p>
+<p id="section-3-6">A node that stops using an identity key, because it replaces it or
+because the private key may have been exposed, retires it with a signed
+Revocation or Rotation message (<a href="#retirement" class="auto internal xref">Section 14</a>). Relays then stop
+distributing its prekeys, and other nodes stop accepting messages signed
+with it and stop sending messages to it.<a href="#section-3-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="suites">
@@ -1434,35 +1572,15 @@ identified by a one-byte Suite value.<a href="#section-4-1" class="pilcrow">¶</
               <span class="bcp14">SHOULD</span>
 </td>
           </tr>
-          <tr>
-            <td class="text-center" rowspan="1" colspan="1">0x03</td>
-            <td class="text-left" rowspan="1" colspan="1">Ed25519</td>
-            <td class="text-left" rowspan="1" colspan="1">MLKEM768-P256 (0x0050)</td>
-            <td class="text-left" rowspan="1" colspan="1">HKDF-SHA256 (0x0001)</td>
-            <td class="text-left" rowspan="1" colspan="1">AES-256-GCM (0x0002)</td>
-            <td class="text-center" rowspan="1" colspan="1">
-              <span class="bcp14">MAY</span>
-</td>
-          </tr>
-          <tr>
-            <td class="text-center" rowspan="1" colspan="1">0x04</td>
-            <td class="text-left" rowspan="1" colspan="1">ML-DSA-87 + Ed25519</td>
-            <td class="text-left" rowspan="1" colspan="1">MLKEM1024-P384 (0x0051)</td>
-            <td class="text-left" rowspan="1" colspan="1">HKDF-SHA384 (0x0002)</td>
-            <td class="text-left" rowspan="1" colspan="1">AES-256-GCM (0x0002)</td>
-            <td class="text-center" rowspan="1" colspan="1">
-              <span class="bcp14">MAY</span>
-</td>
-          </tr>
         </tbody>
       </table>
 </div>
-<p id="section-4-3">The KEMs are specified in <span>[<a href="#I-D.ietf-hpke-pq" class="cite xref">I-D.ietf-hpke-pq</a>]</span>; the KDFs and AEADs in
+<p id="section-4-3">The KEM is specified in <span>[<a href="#I-D.ietf-hpke-pq" class="cite xref">I-D.ietf-hpke-pq</a>]</span>; the KDF and the AEAD in
 <span>[<a href="#RFC9180" class="cite xref">RFC9180</a>]</span>. Signature algorithms are specified in <a href="#signatures" class="auto internal xref">Section 5</a>.<a href="#section-4-3" class="pilcrow">¶</a></p>
 <p id="section-4-4">Implementations <span class="bcp14">MUST</span> support suite 0x01 and <span class="bcp14">SHOULD</span> support suite 0x02.
-Suite 0x02 adds post-quantum authentication. Suite 0x03 uses only
-components approved by NIST, for deployments that require them. Suite
-0x04 targets a higher security level.<a href="#section-4-4" class="pilcrow">¶</a></p>
+Suite 0x02 adds post-quantum authentication. Other suites, for example
+with other KEMs of <span>[<a href="#I-D.ietf-hpke-pq" class="cite xref">I-D.ietf-hpke-pq</a>]</span>, can be registered later
+(<a href="#iana" class="auto internal xref">Section 18</a>).<a href="#section-4-4" class="pilcrow">¶</a></p>
 <p id="section-4-5">Each suite determines the following sizes, in bytes:<a href="#section-4-5" class="pilcrow">¶</a></p>
 <span id="name-sizes-determined-by-each-su"></span><div id="size-table">
 <table class="center" id="table-2">
@@ -1497,22 +1615,6 @@ components approved by NIST, for deployments that require them. Suite
             <td class="text-center" rowspan="1" colspan="1">1120</td>
             <td class="text-center" rowspan="1" colspan="1">16</td>
           </tr>
-          <tr>
-            <td class="text-center" rowspan="1" colspan="1">0x03</td>
-            <td class="text-center" rowspan="1" colspan="1">32</td>
-            <td class="text-center" rowspan="1" colspan="1">64</td>
-            <td class="text-center" rowspan="1" colspan="1">1249</td>
-            <td class="text-center" rowspan="1" colspan="1">1153</td>
-            <td class="text-center" rowspan="1" colspan="1">16</td>
-          </tr>
-          <tr>
-            <td class="text-center" rowspan="1" colspan="1">0x04</td>
-            <td class="text-center" rowspan="1" colspan="1">2624</td>
-            <td class="text-center" rowspan="1" colspan="1">4691</td>
-            <td class="text-center" rowspan="1" colspan="1">1665</td>
-            <td class="text-center" rowspan="1" colspan="1">1665</td>
-            <td class="text-center" rowspan="1" colspan="1">16</td>
-          </tr>
         </tbody>
       </table>
 </div>
@@ -1520,9 +1622,13 @@ components approved by NIST, for deployments that require them. Suite
 signature, <code>Npk</code> the size of a prekey public key (the KEM's <code>Npk</code>),
 <code>Nenc</code> the size of an HPKE encapsulated key and <code>Nt</code> the size of an AEAD
 authentication tag.<a href="#section-4-7" class="pilcrow">¶</a></p>
-<p id="section-4-8">A node supports one or more suites, and has a separate identity key
-pair and a separate set of prekeys for each of them. Two nodes can
-communicate only through a suite that both support.<a href="#section-4-8" class="pilcrow">¶</a></p>
+<p id="section-4-8">A node supports one or more suites. Each of its identity key pairs
+belongs to one suite and has its own set of prekeys. A node normally
+uses one identity key per suite; it has more than one of the same
+suite while it replaces one with a successor of that suite
+(<a href="#retirement" class="auto internal xref">Section 14</a>). Two nodes
+can communicate only through a suite in which both have an identity
+key.<a href="#section-4-8" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="signatures">
@@ -1532,7 +1638,7 @@ communicate only through a suite that both support.<a href="#section-4-8" class=
       </h2>
 <p id="section-5-1"><code>Sign(sk, msg)</code> and <code>Verify(pk, msg, sig)</code> are defined per suite:<a href="#section-5-1" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-5-2">
-        <dt id="section-5-2.1">Ed25519 (suites 0x01 and 0x03):</dt>
+        <dt id="section-5-2.1">Ed25519 (suite 0x01):</dt>
         <dd style="margin-left: 1.5em" id="section-5-2.2">
           <p id="section-5-2.2.1"><code>Sign</code> is Ed25519 signing <span>[<a href="#RFC8032" class="cite xref">RFC8032</a>]</span>, Section 5.1.6. <code>Verify</code> is
 Ed25519 verification <span>[<a href="#RFC8032" class="cite xref">RFC8032</a>]</span>, Section 5.1.7, using the
@@ -1543,17 +1649,16 @@ signatures are valid. Public keys are 32 bytes and signatures
 64 bytes.<a href="#section-5-2.2.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
-<dt id="section-5-2.3">ML-DSA-65 + Ed25519 (suite 0x02), ML-DSA-87 + Ed25519 (suite 0x04):</dt>
+<dt id="section-5-2.3">ML-DSA-65 + Ed25519 (suite 0x02):</dt>
         <dd style="margin-left: 1.5em" id="section-5-2.4">
           <p id="section-5-2.4.1">The identity key pair is a pair of an ML-DSA key pair <span>[<a href="#FIPS204" class="cite xref">FIPS204</a>]</span>, of
-parameter set ML-DSA-65 or ML-DSA-87, and an Ed25519 key pair. The
+parameter set ML-DSA-65, and an Ed25519 key pair. The
 public key is <code>mldsa_pk || ed25519_pk</code>. <code>Sign(sk, msg)</code> is
 <code>ML-DSA.Sign(mldsa_sk, msg, ctx) || Ed25519.Sign(ed25519_sk, msg)</code>,
 where ML-DSA is used in its pure form (<span>[<a href="#FIPS204" class="cite xref">FIPS204</a>]</span>, Algorithm 2) with
 the context string <code>ctx = "PQSM-v1"</code>. <code>Verify</code> succeeds if and only
 if both component signatures are valid. ML-DSA-65 public keys and
-signatures are 1952 and 3309 bytes; ML-DSA-87 public keys and
-signatures are 2592 and 4627 bytes.<a href="#section-5-2.4.1" class="pilcrow">¶</a></p>
+signatures are 1952 and 3309 bytes.<a href="#section-5-2.4.1" class="pilcrow">¶</a></p>
 </dd>
       <dd class="break"></dd>
 </dl>
@@ -1573,7 +1678,7 @@ randomness is available.<a href="#section-5-4" class="pilcrow">¶</a></p>
       <h2 id="name-node-identifiers">
 <a href="#section-6" class="section-number selfRef">6. </a><a href="#name-node-identifiers" class="section-name selfRef">Node Identifiers</a>
       </h2>
-<p id="section-6-1">The Node Identifier of a node, for a suite, is:<a href="#section-6-1" class="pilcrow">¶</a></p>
+<p id="section-6-1">The Node Identifier of an identity key <code>IK</code> of suite <code>Suite</code> is:<a href="#section-6-1" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="section-6-2">
 <pre>
 NodeID = SHA256("PQSM-v1-node-id" || 0x00 || uint8(Suite) || IK)
@@ -1599,22 +1704,29 @@ KEM's <code>GenerateKeyPair</code> function. Each prekey has:<a href="#section-7
 </li>
         <li class="normal" id="section-7-2.2">
           <p id="section-7-2.2.1">an identifier <code>prekey_id</code>, a <code>uint32</code> chosen by the owner, unique
-among all prekeys ever generated by the owner for the suite;<a href="#section-7-2.2.1" class="pilcrow">¶</a></p>
+among all prekeys ever generated by the owner for the identity key;
+a node that has no unused value left replaces its identity key with
+a Rotation (<a href="#retirement" class="auto internal xref">Section 14</a>);<a href="#section-7-2.2.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="section-7-2.3">
           <p id="section-7-2.3.1">an expiry time <code>not_after</code>, a <code>uint64</code> in seconds.<a href="#section-7-2.3.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
-<p id="section-7-3">A node has exactly one current signed prekey per suite. It <span class="bcp14">SHOULD</span>
+<p id="section-7-3">A node has exactly one current signed prekey per identity key that is
+not retired. It <span class="bcp14">SHOULD</span>
 replace it at least every 7 days, and <span class="bcp14">MUST NOT</span> give it a <code>not_after</code>
 more than 29 days in the future; the validity rule below allows 30
 days, which leaves one day for clock differences. After replacing a
-signed prekey, a node <span class="bcp14">SHOULD</span> keep its private key for no more than 30
-days, to receive messages that were in transit, and <span class="bcp14">MUST</span> then delete
-it.<a href="#section-7-3" class="pilcrow">¶</a></p>
-<p id="section-7-4">A node maintains a set of one-time prekeys per suite. It deletes the
-private key of a one-time prekey when it accepts a message encrypted to
-it (<a href="#receiving" class="auto internal xref">Section 12</a>), or when the prekey expires.<a href="#section-7-4" class="pilcrow">¶</a></p>
+signed prekey, a node keeps its private key to receive messages that
+were in transit. It <span class="bcp14">MUST</span> delete the private key of a signed prekey no
+later than 30 days after it replaced the prekey, and no later than 30
+days after the prekey's <code>not_after</code>, whichever comes first.<a href="#section-7-3" class="pilcrow">¶</a></p>
+<p id="section-7-4">A node maintains a set of one-time prekeys per identity key, and <span class="bcp14">MUST NOT</span> give one a <code>not_after</code> more than 29 days in the future. It <span class="bcp14">MUST</span>
+delete the private key of a one-time prekey when it accepts a message
+encrypted to it (<a href="#receiving" class="auto internal xref">Section 12</a>), and no later than two days after the
+prekey's <code>not_after</code>; the two days allow for a message sent just
+before <code>not_after</code> to be retrieved (<a href="#retrieval" class="auto internal xref">Section 13.3</a>) and for clock
+differences.<a href="#section-7-4" class="pilcrow">¶</a></p>
 <div id="prekey-records">
 <section id="section-7.1">
         <h3 id="name-prekey-records">
@@ -1644,16 +1756,14 @@ prekey_signed_data = "PQSM-v1-prekey" || 0x00 || uint8(Suite)
 <p id="section-7.1-5">A Prekey Record of a node with identity public key <code>IK</code> and Node
 Identifier <code>NodeID</code> is valid if and only if <code>kind</code> is 0x01 or 0x02,
 <code>not_after</code> is greater than now, <code>not_after</code> is not greater than now
-plus 2592000 seconds (30 days) if <code>kind</code> is 0x01, <code>prekey_pk</code> is a
+plus 2592000 seconds (30 days), <code>prekey_pk</code> is a
 valid public key for the KEM, and
 <code>Verify(IK, prekey_signed_data, signature)</code> succeeds.<a href="#section-7.1-5" class="pilcrow">¶</a></p>
 <p id="section-7.1-6"><code>prekey_pk</code> is a valid public key for the KEM if and only if it is
-<code>Npk</code> bytes long, its ML-KEM encapsulation key passes the check of
-<span>[<a href="#FIPS203" class="cite xref">FIPS203</a>]</span>, Section 7.2, and its traditional component is a valid
-public key: any 32-byte string for X25519, and for P-256 and P-384 an
-uncompressed point on the curve other than the point at infinity.
-Checking only that the KEM's <code>DeserializePublicKey</code> succeeds is not
-sufficient, since for these KEMs it checks only the length.<a href="#section-7.1-6" class="pilcrow">¶</a></p>
+<code>Npk</code> bytes long and its ML-KEM encapsulation key passes the check of
+<span>[<a href="#FIPS203" class="cite xref">FIPS203</a>]</span>, Section 7.2. Its X25519 component can be any 32-byte
+string. Checking only that the KEM's <code>DeserializePublicKey</code> succeeds is
+not sufficient, since for this KEM it checks only the length.<a href="#section-7.1-6" class="pilcrow">¶</a></p>
 <p id="section-7.1-7">The size of a Prekey Record is <code>13 + Npk + Nsig</code> bytes.<a href="#section-7.1-7" class="pilcrow">¶</a></p>
 </section>
 </div>
@@ -1729,6 +1839,48 @@ struct {
               <td class="text-left" rowspan="1" colspan="1">Relay</td>
               <td class="text-left" rowspan="1" colspan="1">Node</td>
             </tr>
+            <tr>
+              <td class="text-center" rowspan="1" colspan="1">0x05</td>
+              <td class="text-left" rowspan="1" colspan="1">Revocation</td>
+              <td class="text-left" rowspan="1" colspan="1">Node, Relay</td>
+              <td class="text-left" rowspan="1" colspan="1">Relay, Node</td>
+            </tr>
+            <tr>
+              <td class="text-center" rowspan="1" colspan="1">0x06</td>
+              <td class="text-left" rowspan="1" colspan="1">Rotation</td>
+              <td class="text-left" rowspan="1" colspan="1">Node, Relay</td>
+              <td class="text-left" rowspan="1" colspan="1">Relay, Node</td>
+            </tr>
+            <tr>
+              <td class="text-center" rowspan="1" colspan="1">0x07</td>
+              <td class="text-left" rowspan="1" colspan="1">Retrieve Request</td>
+              <td class="text-left" rowspan="1" colspan="1">Node</td>
+              <td class="text-left" rowspan="1" colspan="1">Relay</td>
+            </tr>
+            <tr>
+              <td class="text-center" rowspan="1" colspan="1">0x08</td>
+              <td class="text-left" rowspan="1" colspan="1">Challenge</td>
+              <td class="text-left" rowspan="1" colspan="1">Relay</td>
+              <td class="text-left" rowspan="1" colspan="1">Node</td>
+            </tr>
+            <tr>
+              <td class="text-center" rowspan="1" colspan="1">0x09</td>
+              <td class="text-left" rowspan="1" colspan="1">Retrieve</td>
+              <td class="text-left" rowspan="1" colspan="1">Node</td>
+              <td class="text-left" rowspan="1" colspan="1">Relay</td>
+            </tr>
+            <tr>
+              <td class="text-center" rowspan="1" colspan="1">0x0A</td>
+              <td class="text-left" rowspan="1" colspan="1">Retrieval End</td>
+              <td class="text-left" rowspan="1" colspan="1">Relay</td>
+              <td class="text-left" rowspan="1" colspan="1">Node</td>
+            </tr>
+            <tr>
+              <td class="text-center" rowspan="1" colspan="1">0x0B</td>
+              <td class="text-left" rowspan="1" colspan="1">Retrieval Ack</td>
+              <td class="text-left" rowspan="1" colspan="1">Node</td>
+              <td class="text-left" rowspan="1" colspan="1">Relay</td>
+            </tr>
           </tbody>
         </table>
 </div>
@@ -1747,8 +1899,9 @@ struct {
 whose length is different, whose <code>version</code> is not 0x01, whose <code>type</code> is
 not in <a href="#type-table" class="auto internal xref">Table 3</a>, whose <code>suite</code> is not supported, or whose <code>flags</code>
 is not 0x00, <span class="bcp14">MUST</span> be rejected by any receiver, node or relay.<a href="#section-8.1-6" class="pilcrow">¶</a></p>
-<p id="section-8.1-7">Every field of every message has either a size fixed by the suite or an
-explicit length, so each message has exactly one valid parsing. A
+<p id="section-8.1-7">Every field of every message has a size that is fixed by the suite,
+given by an earlier field of the message, or determined by
+<code>body_length</code>, so each message has exactly one valid parsing. A
 receiver <span class="bcp14">MUST</span> reject a message that contains bytes after the last field
 of its body.<a href="#section-8.1-7" class="pilcrow">¶</a></p>
 </section>
@@ -1808,8 +1961,8 @@ struct {
 </div>
 <ul class="normal">
 <li class="normal" id="section-8.3-3.1">
-            <p id="section-8.3-3.1.1"><code>content_type</code>: 0x01 (Data), 0x02 (Acknowledgment) or 0x03 (Data
-Request).<a href="#section-8.3-3.1.1" class="pilcrow">¶</a></p>
+            <p id="section-8.3-3.1.1"><code>content_type</code>: 0x01 (Data), 0x02 (Acknowledgment), 0x03 (Data
+Request), 0x04 (Retirement Notice) or 0x05 (Relay List).<a href="#section-8.3-3.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-8.3-3.2">
             <p id="section-8.3-3.2.1"><code>sender</code>: the Node Identifier of the sender.<a href="#section-8.3-3.2.1" class="pilcrow">¶</a></p>
@@ -1865,16 +2018,98 @@ that carried it. <code>status</code> is
           <dd style="margin-left: 1.5em" id="section-8.3-8.6">
             <p id="section-8.3-8.6.1"><code>opaque data_id[32]</code>. <code>content_length</code> <span class="bcp14">MUST</span> be 32.<a href="#section-8.3-8.6.1" class="pilcrow">¶</a></p>
 </dd>
+          <dd class="break"></dd>
+<dt id="section-8.3-8.7">Retirement Notice (0x04):</dt>
+          <dd style="margin-left: 1.5em" id="section-8.3-8.8">
+            <p id="section-8.3-8.8.1">a complete Revocation or Rotation message (<a href="#revocation" class="auto internal xref">Section 8.9</a>,
+<a href="#rotation" class="auto internal xref">Section 8.10</a>), including its Outer Header. <code>content_length</code> <span class="bcp14">MUST</span> be
+at least 8. The <code>suite</code> of the carried message <span class="bcp14">MUST</span> be the <code>suite</code> of
+the Sealed Message. The carried message is authenticated by its own
+signatures, so the sender of a Retirement Notice does not have to be
+the node whose identity key is retired.<a href="#section-8.3-8.8.1" class="pilcrow">¶</a></p>
+</dd>
+          <dd class="break"></dd>
+<dt id="section-8.3-8.9">Relay List (0x05):</dt>
+          <dd style="margin-left: 1.5em" id="section-8.3-8.10">
+            <p id="section-8.3-8.10.1">a RelayList structure (<a href="#relay-addresses" class="auto internal xref">Section 8.4</a>): the relays at which the
+sender receives Sealed Messages (<a href="#node-relays" class="auto internal xref">Section 13.1</a>). <code>content_length</code>
+              <span class="bcp14">MUST</span> be the size of a valid RelayList.<a href="#section-8.3-8.10.1" class="pilcrow">¶</a></p>
+</dd>
         <dd class="break"></dd>
 </dl>
 </section>
 </div>
-<div id="publish">
+<div id="relay-addresses">
 <section id="section-8.4">
-        <h3 id="name-publish-0x02">
-<a href="#section-8.4" class="section-number selfRef">8.4. </a><a href="#name-publish-0x02" class="section-name selfRef">Publish (0x02)</a>
+        <h3 id="name-relay-addresses-and-contact">
+<a href="#section-8.4" class="section-number selfRef">8.4. </a><a href="#name-relay-addresses-and-contact" class="section-name selfRef">Relay Addresses and Contacts</a>
         </h3>
-<div class="alignLeft art-text artwork" id="section-8.4-1">
+<p id="section-8.4-1">A relay address says how to reach a relay:<a href="#section-8.4-1" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-8.4-2">
+<pre>
+struct {
+  uint8  transport;
+  uint16 port;
+  uint8  host_length;
+  opaque host[host_length];
+} RelayAddress;
+
+struct {
+  uint8        count;
+  RelayAddress relays[count];
+} RelayList;
+</pre><a href="#section-8.4-2" class="pilcrow">¶</a>
+</div>
+<ul class="normal">
+<li class="normal" id="section-8.4-3.1">
+            <p id="section-8.4-3.1.1"><code>transport</code>: 0x01 for a stream over TCP, 0x02 for datagrams over UDP
+(<a href="#transport" class="auto internal xref">Section 16</a>).<a href="#section-8.4-3.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-8.4-3.2">
+            <p id="section-8.4-3.2.1"><code>port</code>: the TCP or UDP port, not 0.<a href="#section-8.4-3.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-8.4-3.3">
+            <p id="section-8.4-3.3.1"><code>host</code>: a DNS name, or an IPv4 address in dotted-decimal form, or an
+IPv6 address in the text form of <span>[<a href="#RFC5952" class="cite xref">RFC5952</a>]</span>, in ASCII.
+<code>host_length</code> <span class="bcp14">MUST</span> be at least 1.<a href="#section-8.4-3.3.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<p id="section-8.4-4">A RelayList is valid if <code>count</code> is between 1 and 16, every RelayAddress
+in it has a <code>transport</code> of 0x01 or 0x02, a non-zero <code>port</code> and a
+<code>host_length</code> of at least 1, and no two of them are equal. Its size is
+<code>1 + sum(4 + host_length)</code> bytes, at most 4145.<a href="#section-8.4-4" class="pilcrow">¶</a></p>
+<div id="contacts">
+<section id="section-8.4.1">
+          <h4 id="name-contacts">
+<a href="#section-8.4.1" class="section-number selfRef">8.4.1. </a><a href="#name-contacts" class="section-name selfRef">Contacts</a>
+          </h4>
+<p id="section-8.4.1-1">A Contact is what a node gives to another node, through an
+authenticated channel (<a href="#security" class="auto internal xref">Section 17</a>), so that the other node can send
+to it:<a href="#section-8.4.1-1" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-8.4.1-2">
+<pre>
+struct {
+  uint8     suite;
+  opaque    node_id[32];
+  RelayList relays;
+} Contact;
+</pre><a href="#section-8.4.1-2" class="pilcrow">¶</a>
+</div>
+<p id="section-8.4.1-3"><code>node_id</code> is the Node Identifier of one identity key of the node, of
+suite <code>suite</code>, and <code>relays</code> is the relay list of that identity key
+(<a href="#node-relays" class="auto internal xref">Section 13.1</a>). The text form of a Contact is the ASCII string
+<code>pqsm1:</code> followed by the base64url encoding, without padding
+(<span>[<a href="#RFC4648" class="cite xref">RFC4648</a>]</span>, Section 5), of the Contact structure.<a href="#section-8.4.1-3" class="pilcrow">¶</a></p>
+</section>
+</div>
+</section>
+</div>
+<div id="publish">
+<section id="section-8.5">
+        <h3 id="name-publish-0x02">
+<a href="#section-8.5" class="section-number selfRef">8.5. </a><a href="#name-publish-0x02" class="section-name selfRef">Publish (0x02)</a>
+        </h3>
+<div class="alignLeft art-text artwork" id="section-8.5-1">
 <pre>
 struct {
   opaque ik[Nik];
@@ -1882,35 +2117,69 @@ struct {
   uint16 count;
   PrekeyRecord one_time_prekeys[count];
 } PublishBody;
-</pre><a href="#section-8.4-1" class="pilcrow">¶</a>
+</pre><a href="#section-8.5-1" class="pilcrow">¶</a>
 </div>
-<p id="section-8.4-2"><code>body_length</code> <span class="bcp14">MUST</span> be <code>Nik + 2 + (count + 1) * (13 + Npk + Nsig)</code>.
+<p id="section-8.5-2"><code>body_length</code> <span class="bcp14">MUST</span> be <code>Nik + 2 + (count + 1) * (13 + Npk + Nsig)</code>.
 <code>signed_prekey</code> <span class="bcp14">MUST</span> have kind 0x01 and every element of
 <code>one_time_prekeys</code> <span class="bcp14">MUST</span> have kind 0x02. A relay <span class="bcp14">MUST</span> reject a Publish
-that does not meet these rules.<a href="#section-8.4-2" class="pilcrow">¶</a></p>
+that does not meet these rules.<a href="#section-8.5-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="fetch">
-<section id="section-8.5">
+<section id="section-8.6">
         <h3 id="name-fetch-0x03">
-<a href="#section-8.5" class="section-number selfRef">8.5. </a><a href="#name-fetch-0x03" class="section-name selfRef">Fetch (0x03)</a>
+<a href="#section-8.6" class="section-number selfRef">8.6. </a><a href="#name-fetch-0x03" class="section-name selfRef">Fetch (0x03)</a>
         </h3>
-<div class="alignLeft art-text artwork" id="section-8.5-1">
+<div class="alignLeft art-text artwork" id="section-8.6-1">
 <pre>
 struct {
   opaque node_id[32];
 } FetchBody;
-</pre><a href="#section-8.5-1" class="pilcrow">¶</a>
+</pre><a href="#section-8.6-1" class="pilcrow">¶</a>
 </div>
-<p id="section-8.5-2"><code>body_length</code> <span class="bcp14">MUST</span> be 32.<a href="#section-8.5-2" class="pilcrow">¶</a></p>
+<p id="section-8.6-2"><code>body_length</code> <span class="bcp14">MUST</span> be 32.<a href="#section-8.6-2" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="retrieval-messages">
+<section id="section-8.7">
+        <h3 id="name-retrieval-messages-0x07-to-">
+<a href="#section-8.7" class="section-number selfRef">8.7. </a><a href="#name-retrieval-messages-0x07-to-" class="section-name selfRef">Retrieval Messages (0x07 to 0x0B)</a>
+        </h3>
+<p id="section-8.7-1">These messages are used to retrieve stored Sealed Messages from a
+relay (<a href="#retrieval" class="auto internal xref">Section 13.3</a>).<a href="#section-8.7-1" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-8.7-2">
+<pre>
+struct { opaque node_id[32]; }               RetrieveRequestBody;
+struct { opaque challenge[32]; }             ChallengeBody;
+struct { opaque ik[Nik];
+         RelayAddress relay;
+         opaque signature[Nsig]; }           RetrieveBody;
+struct { uint32 batch; uint32 count; }       RetrievalEndBody;
+struct { uint32 batch; }                     RetrievalAckBody;
+</pre><a href="#section-8.7-2" class="pilcrow">¶</a>
+</div>
+<p id="section-8.7-3"><code>body_length</code> <span class="bcp14">MUST</span> be 32 for a Retrieve Request and a Challenge,
+<code>Nik + 4 + host_length + Nsig</code> for a Retrieve, 8 for a Retrieval End
+and 4 for a Retrieval Ack. In a Retrieve, <code>relay</code> is the address of the
+relay to which the node sent it, as it appears in the node's relay
+list, and <code>signature</code> is
+<code>Sign(IK_sk, retrieve_signed_data)</code>, with:<a href="#section-8.7-3" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-8.7-4">
+<pre>
+retrieve_signed_data = "PQSM-v1-retrieve" || 0x00 || uint8(Suite)
+                       || NodeID || challenge || relay
+</pre><a href="#section-8.7-4" class="pilcrow">¶</a>
+</div>
+<p id="section-8.7-5">where <code>NodeID</code> is the Node Identifier of <code>ik</code> and <code>challenge</code> is the
+challenge of the Challenge that the relay sent on the same connection.<a href="#section-8.7-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="bundle">
-<section id="section-8.6">
+<section id="section-8.8">
         <h3 id="name-bundle-0x04">
-<a href="#section-8.6" class="section-number selfRef">8.6. </a><a href="#name-bundle-0x04" class="section-name selfRef">Bundle (0x04)</a>
+<a href="#section-8.8" class="section-number selfRef">8.8. </a><a href="#name-bundle-0x04" class="section-name selfRef">Bundle (0x04)</a>
         </h3>
-<div class="alignLeft art-text artwork" id="section-8.6-1">
+<div class="alignLeft art-text artwork" id="section-8.8-1">
 <pre>
 struct {
   opaque ik[Nik];
@@ -1918,10 +2187,137 @@ struct {
   uint8 has_one_time_prekey;
   PrekeyRecord one_time_prekey[has_one_time_prekey];
 } BundleBody;
-</pre><a href="#section-8.6-1" class="pilcrow">¶</a>
+</pre><a href="#section-8.8-1" class="pilcrow">¶</a>
 </div>
-<p id="section-8.6-2"><code>has_one_time_prekey</code> <span class="bcp14">MUST</span> be 0 or 1, and <code>body_length</code> <span class="bcp14">MUST</span> be
-<code>Nik + 1 + (1 + has_one_time_prekey) * (13 + Npk + Nsig)</code>.<a href="#section-8.6-2" class="pilcrow">¶</a></p>
+<p id="section-8.8-2"><code>has_one_time_prekey</code> <span class="bcp14">MUST</span> be 0 or 1, and <code>body_length</code> <span class="bcp14">MUST</span> be
+<code>Nik + 1 + (1 + has_one_time_prekey) * (13 + Npk + Nsig)</code>.<a href="#section-8.8-2" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="revocation">
+<section id="section-8.9">
+        <h3 id="name-revocation-0x05">
+<a href="#section-8.9" class="section-number selfRef">8.9. </a><a href="#name-revocation-0x05" class="section-name selfRef">Revocation (0x05)</a>
+        </h3>
+<p id="section-8.9-1">A Revocation declares that an identity key is no longer valid, without
+naming a replacement (<a href="#retirement" class="auto internal xref">Section 14</a>).<a href="#section-8.9-1" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-8.9-2">
+<pre>
+struct {
+  opaque ik[Nik];
+  opaque signature[Nsig];
+} RevocationBody;
+</pre><a href="#section-8.9-2" class="pilcrow">¶</a>
+</div>
+<p id="section-8.9-3"><code>body_length</code> <span class="bcp14">MUST</span> be <code>Nik + Nsig</code>. <code>ik</code> is the identity public key
+that is revoked. <code>signature</code> is <code>Sign(IK_sk, revocation_signed_data)</code>
+with:<a href="#section-8.9-3" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-8.9-4">
+<pre>
+revocation_signed_data = "PQSM-v1-revocation" || 0x00
+                         || uint8(Suite) || NodeID
+</pre><a href="#section-8.9-4" class="pilcrow">¶</a>
+</div>
+<p id="section-8.9-5">where <code>NodeID</code> is the Node Identifier of <code>ik</code> for <code>suite</code>.<a href="#section-8.9-5" class="pilcrow">¶</a></p>
+<p id="section-8.9-6">A Revocation is valid if and only if
+<code>Verify(ik, revocation_signed_data, signature)</code> succeeds.<a href="#section-8.9-6" class="pilcrow">¶</a></p>
+<p id="section-8.9-7">A Revocation contains no time and no counter. It does not expire, and a
+node can sign it long before it sends it (<a href="#retiring" class="auto internal xref">Section 14.2</a>).<a href="#section-8.9-7" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="rotation">
+<section id="section-8.10">
+        <h3 id="name-rotation-0x06">
+<a href="#section-8.10" class="section-number selfRef">8.10. </a><a href="#name-rotation-0x06" class="section-name selfRef">Rotation (0x06)</a>
+        </h3>
+<p id="section-8.10-1">A Rotation declares that an identity key is no longer valid and names
+the identity key that replaces it, called the successor
+(<a href="#retirement" class="auto internal xref">Section 14</a>).<a href="#section-8.10-1" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-8.10-2">
+<pre>
+struct {
+  opaque ik[Nik];
+  uint8  new_suite;
+  opaque new_node_id[32];
+  opaque signature[Nsig];
+  opaque successor[body_length - Nik - 33 - Nsig];
+} RotationBody;
+
+struct {
+  opaque new_ik[Nik'];
+  opaque new_signature[Nsig'];
+} Successor;
+</pre><a href="#section-8.10-2" class="pilcrow">¶</a>
+</div>
+<p id="section-8.10-3"><code>body_length</code> <span class="bcp14">MUST</span> be at least <code>Nik + 33 + Nsig</code>.<a href="#section-8.10-3" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-8.10-4.1">
+            <p id="section-8.10-4.1.1"><code>ik</code>: the identity public key that is retired, for the suite <code>suite</code>
+of the Outer Header. <code>NodeID</code> is its Node Identifier.<a href="#section-8.10-4.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-8.10-4.2">
+            <p id="section-8.10-4.2.1"><code>new_suite</code>, <code>new_node_id</code>: the suite and the Node Identifier of the
+successor. The successor can use a different suite than the retired
+key.<a href="#section-8.10-4.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-8.10-4.3">
+            <p id="section-8.10-4.3.1"><code>signature</code>: <code>Sign(IK_sk, rotation_signed_data)</code>, with the signature
+algorithm of <code>suite</code>.<a href="#section-8.10-4.3.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-8.10-4.4">
+            <p id="section-8.10-4.4.1"><code>successor</code>: a Successor structure, in which <code>Nik'</code> and <code>Nsig'</code> are
+the sizes <code>Nik</code> and <code>Nsig</code> of the suite <code>new_suite</code>. <code>new_ik</code> is the
+identity public key of the successor, and <code>new_signature</code> is
+<code>Sign(NewIK_sk, successor_signed_data)</code>, with the signature algorithm
+of <code>new_suite</code>.<a href="#section-8.10-4.4.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<div class="alignLeft art-text artwork" id="section-8.10-5">
+<pre>
+successor_signed_data = "PQSM-v1-successor" || 0x00
+                        || uint8(new_suite) || new_node_id
+                        || uint8(Suite) || NodeID
+
+rotation_signed_data  = "PQSM-v1-rotation" || 0x00
+                        || uint8(Suite) || NodeID
+                        || uint8(new_suite) || new_node_id
+                        || SHA256(successor)
+</pre><a href="#section-8.10-5" class="pilcrow">¶</a>
+</div>
+<p id="section-8.10-6">The holder of the successor key signs first; the retired key then signs
+data that includes the hash of the complete <code>successor</code> field.<a href="#section-8.10-6" class="pilcrow">¶</a></p>
+<p id="section-8.10-7">A Rotation is valid if and only if:<a href="#section-8.10-7" class="pilcrow">¶</a></p>
+<ol start="1" type="1" class="normal type-1" id="section-8.10-8">
+<li id="section-8.10-8.1">
+            <p id="section-8.10-8.1.1"><code>new_suite</code> differs from <code>suite</code>, or <code>new_node_id</code> differs from
+<code>NodeID</code>;<a href="#section-8.10-8.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li id="section-8.10-8.2">
+            <p id="section-8.10-8.2.1">the length of <code>successor</code> is at most 16384 bytes; and<a href="#section-8.10-8.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li id="section-8.10-8.3">
+            <p id="section-8.10-8.3.1"><code>Verify(ik, rotation_signed_data, signature)</code> succeeds for <code>suite</code>.<a href="#section-8.10-8.3.1" class="pilcrow">¶</a></p>
+</li>
+        </ol>
+<p id="section-8.10-9">None of these conditions depends on <code>new_suite</code>, which can be any
+value. Every party that supports <code>suite</code> therefore reaches the same
+decision on the same Rotation, whichever other suites it supports.<a href="#section-8.10-9" class="pilcrow">¶</a></p>
+<p id="section-8.10-10">Two Rotations for the same <code>NodeID</code> agree if they have the same
+<code>new_suite</code>, <code>new_node_id</code> and <code>SHA256(successor)</code>, and conflict
+otherwise.<a href="#section-8.10-10" class="pilcrow">¶</a></p>
+<p id="section-8.10-11">The successor of a valid Rotation is verified by a receiver if and only
+if the receiver supports <code>new_suite</code>, the length of <code>successor</code> is
+<code>Nik' + Nsig'</code>, <code>new_node_id</code> is the Node Identifier of <code>new_ik</code> for
+<code>new_suite</code>, and <code>Verify(new_ik, successor_signed_data, new_signature)</code>
+succeeds for <code>new_suite</code>. This check does not affect the validity of
+the Rotation: a valid Rotation retires <code>NodeID</code> for every receiver
+(<a href="#retirement-status" class="auto internal xref">Section 14.1</a>), and the check tells a receiver whether the
+named successor agreed to be the successor. Without it, a node could
+name the identity key of another node as its successor. A receiver that
+does not support <code>new_suite</code> cannot make the check; it cannot
+communicate with the successor either.<a href="#section-8.10-11" class="pilcrow">¶</a></p>
+<p id="section-8.10-12">The limit of 16384 bytes bounds the size of a Rotation for a receiver
+that does not support <code>new_suite</code>. A suite whose <code>Nik + Nsig</code> exceeds
+this limit cannot be the suite of a successor.<a href="#section-8.10-12" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -1933,7 +2329,7 @@ struct {
       </h2>
 <p id="section-9-1">The Inner Message is encrypted with HPKE in base mode (<span>[<a href="#RFC9180" class="cite xref">RFC9180</a>]</span>,
 Section 6.1), using the single-shot API, with the KEM, KDF and AEAD of
-the suite. For the KDFs of this document, this is identical to base
+the suite. For the KDF of this document, this is identical to base
 mode in <span>[<a href="#I-D.ietf-hpke-hpke" class="cite xref">I-D.ietf-hpke-hpke</a>]</span>, on which <span>[<a href="#I-D.ietf-hpke-pq" class="cite xref">I-D.ietf-hpke-pq</a>]</span> builds:<a href="#section-9-1" class="pilcrow">¶</a></p>
 <div class="alignLeft art-text artwork" id="section-9-2">
 <pre>
@@ -1958,14 +2354,15 @@ once; this is equivalent to <code>SealBase</code>.<a href="#section-9-3" class="
       <h2 id="name-sequence-numbers">
 <a href="#section-10" class="section-number selfRef">10. </a><a href="#name-sequence-numbers" class="section-name selfRef">Sequence Numbers</a>
       </h2>
-<p id="section-10-1">Each node has one sequence counter per suite. The <code>sequence</code> of each
-Inner Message a node sends <span class="bcp14">MUST</span> be strictly greater than the <code>sequence</code>
-of every Inner Message it previously sent with the same identity key,
-including across restarts. A node can meet this requirement by
-persisting its counter, or by deriving it from a clock that never goes
-backwards. A node <span class="bcp14">MUST NOT</span> send a <code>sequence</code> greater than 2^64 - 1;
-after sending the value 2^64 - 1, it <span class="bcp14">MUST</span> generate a new identity key
-pair before sending again.<a href="#section-10-1" class="pilcrow">¶</a></p>
+<p id="section-10-1">Each node has one sequence counter per identity key. The <code>sequence</code> of
+each Inner Message a node sends <span class="bcp14">MUST</span> be strictly greater than the
+<code>sequence</code> of every Inner Message it previously sent with the same
+identity key, including across restarts. A node can meet this
+requirement by persisting its counter, or by deriving it from a clock
+that never goes backwards. A node <span class="bcp14">MUST NOT</span> send a <code>sequence</code> greater
+than 2^64 - 1; after sending the value 2^64 - 1, it cannot send again
+with that identity key, and replaces it with a Rotation
+(<a href="#retirement" class="auto internal xref">Section 14</a>).<a href="#section-10-1" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="node-state">
@@ -1973,27 +2370,75 @@ pair before sending again.<a href="#section-10-1" class="pilcrow">¶</a></p>
       <h2 id="name-node-state">
 <a href="#section-11" class="section-number selfRef">11. </a><a href="#name-node-state" class="section-name selfRef">Node State</a>
       </h2>
-<p id="section-11-1">For each supported suite, a node holds:<a href="#section-11-1" class="pilcrow">¶</a></p>
+<p id="section-11-1">For each suite that it supports, a node holds:<a href="#section-11-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-11-2.1">
-          <p id="section-11-2.1.1">its identity key pair and Node Identifier;<a href="#section-11-2.1.1" class="pilcrow">¶</a></p>
+          <p id="section-11-2.1.1">its own Node Identifiers: the Node Identifiers of every identity key
+of that suite that it has or has had, if any;<a href="#section-11-2.1.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="section-11-2.2">
-          <p id="section-11-2.2.1">its signed prekeys and one-time prekeys that have not been deleted,
-with their private keys;<a href="#section-11-2.2.1" class="pilcrow">¶</a></p>
+          <p id="section-11-2.2.1">a retirement table, mapping a Node Identifier to its retirement
+status (<a href="#retirement-status" class="auto internal xref">Section 14.1</a>);<a href="#section-11-2.2.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="section-11-2.3">
-          <p id="section-11-2.3.1">its sequence counter;<a href="#section-11-2.3.1" class="pilcrow">¶</a></p>
+          <p id="section-11-2.3.1">its outstanding Fetches (<a href="#processing-bundle" class="auto internal xref">Section 13.5</a>) and the Bundles that
+it holds;<a href="#section-11-2.3.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="section-11-2.4">
-          <p id="section-11-2.4.1">a peer table, mapping a Node Identifier to a peer record containing
-the peer's identity public key and <code>last_sequence</code>, the <code>sequence</code> of
-the last Inner Message accepted from that peer.<a href="#section-11-2.4.1" class="pilcrow">¶</a></p>
+          <p id="section-11-2.4.1">the one-time prekeys that it has encrypted a message to
+(<a href="#sending" class="auto internal xref">Section 13.6</a>);<a href="#section-11-2.4.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-11-2.5">
+          <p id="section-11-2.5.1">a relay table, mapping the Node Identifier of a peer to the relay
+list that the node knows for it and to the <code>sequence</code> of the Relay
+List content that it came from, if any (<a href="#node-relays" class="auto internal xref">Section 13.1</a>).<a href="#section-11-2.5.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
-<p id="section-11-3">A node <span class="bcp14">MUST NOT</span> delete a peer record or decrease its <code>last_sequence</code>,
-including across restarts: replay protection (<a href="#security" class="auto internal xref">Section 16</a>) depends on
-it.<a href="#section-11-3" class="pilcrow">¶</a></p>
+<p id="section-11-3">For each of its identity keys, a node holds:<a href="#section-11-3" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-11-4.1">
+          <p id="section-11-4.1.1">the identity key pair, its suite and its Node Identifier;<a href="#section-11-4.1.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-11-4.2">
+          <p id="section-11-4.2.1">its signed prekeys and one-time prekeys that have not been deleted,
+with their private keys;<a href="#section-11-4.2.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-11-4.3">
+          <p id="section-11-4.3.1">its sequence counter;<a href="#section-11-4.3.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-11-4.4">
+          <p id="section-11-4.4.1">its relay list, and for each relay that it has removed from it, the
+time at which it last published prekeys there (<a href="#node-relays" class="auto internal xref">Section 13.1</a>);<a href="#section-11-4.4.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-11-4.5">
+          <p id="section-11-4.5.1">a peer table, mapping a Node Identifier to a peer record containing
+the peer's identity public key and <code>last_sequence</code>, the <code>sequence</code> of
+the last Inner Message accepted from that peer by this identity key;<a href="#section-11-4.5.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-11-4.6">
+          <p id="section-11-4.6.1">the Retirement messages for this identity key that it has sent, and
+those that it has accepted, with the time at which it first sent or
+accepted one (<a href="#retiring" class="auto internal xref">Section 14.2</a>, <a href="#processing-retirement" class="auto internal xref">Section 14.3</a>).<a href="#section-11-4.6.1" class="pilcrow">¶</a></p>
+</li>
+      </ul>
+<p id="section-11-5">All the identity keys of one suite thus share one retirement table:
+a status that the node records applies to all of them. The node
+processes a Sealed Message with the state of the identity key that the
+message is addressed to (<a href="#receiving" class="auto internal xref">Section 12</a>, step 4), and any other message
+with the state of the suite of the message. It rejects a message of a
+suite that it does not support. A node that supports a suite without
+having an identity key of it can thus fetch and process the Bundles and
+Retirement messages of that suite, for example those of a successor
+(<a href="#processing-retirement" class="auto internal xref">Section 14.3</a>), but cannot send Sealed Messages in it.<a href="#section-11-5" class="pilcrow">¶</a></p>
+<p id="section-11-6">A node <span class="bcp14">MUST NOT</span> delete a peer record or decrease its <code>last_sequence</code>,
+including across restarts: replay protection (<a href="#security" class="auto internal xref">Section 17</a>) depends on
+it. In the same way, a node <span class="bcp14">MUST NOT</span> delete an entry of the retirement
+table or one of its own Node Identifiers, and <span class="bcp14">MUST NOT</span> change the
+retirement table other than as specified in <a href="#retirement-status" class="auto internal xref">Section 14.1</a>.
+The only exception is a retired identity key whose private keys have
+all been deleted: the node <span class="bcp14">MAY</span> then delete the state of that identity
+key, except the Retirement messages listed above. Its Node Identifier
+remains one of the node's own Node Identifiers.<a href="#section-11-6" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="receiving">
@@ -2011,20 +2456,22 @@ message and stops.<a href="#section-12-1" class="pilcrow">¶</a></p>
 </li>
         <li id="section-12-2.2">
           <p id="section-12-2.2.1">If <code>type</code> is 0x04, process the message as a Bundle
-(<a href="#processing-bundle" class="auto internal xref">Section 13.2</a>) instead. Otherwise, if <code>type</code> is not 0x01,
-reject.<a href="#section-12-2.2.1" class="pilcrow">¶</a></p>
+(<a href="#processing-bundle" class="auto internal xref">Section 13.5</a>) instead. If <code>type</code> is 0x05 or 0x06, process
+the message as a Retirement message (<a href="#processing-retirement" class="auto internal xref">Section 14.3</a>)
+instead. Otherwise, if <code>type</code> is not 0x01, reject.<a href="#section-12-2.2.1" class="pilcrow">¶</a></p>
 </li>
         <li id="section-12-2.3">
           <p id="section-12-2.3.1">If <code>body_length</code> is less than <code>37 + Nenc + Nt + 45 + Nik + Nsig</code>,
 reject. Parse the Sealed Message.<a href="#section-12-2.3.1" class="pilcrow">¶</a></p>
 </li>
         <li id="section-12-2.4">
-          <p id="section-12-2.4.1">If <code>receiver</code> is not the node's own Node Identifier for <code>suite</code>,
-reject.<a href="#section-12-2.4.1" class="pilcrow">¶</a></p>
+          <p id="section-12-2.4.1">If <code>receiver</code> is not the Node Identifier of one of the node's own
+identity keys of suite <code>suite</code>, reject. The following steps use the
+state of that identity key and of suite <code>suite</code> (<a href="#node-state" class="auto internal xref">Section 11</a>).<a href="#section-12-2.4.1" class="pilcrow">¶</a></p>
 </li>
         <li id="section-12-2.5">
           <p id="section-12-2.5.1">If the node holds no prekey private key of kind <code>prekey_kind</code> and
-identifier <code>prekey_id</code> for <code>suite</code>, reject.<a href="#section-12-2.5.1" class="pilcrow">¶</a></p>
+identifier <code>prekey_id</code> for that identity key, reject.<a href="#section-12-2.5.1" class="pilcrow">¶</a></p>
 </li>
         <li id="section-12-2.6">
           <p id="section-12-2.6.1">Compute <code>info</code> and <code>aad</code> and decrypt the Inner Message with
@@ -2032,31 +2479,36 @@ identifier <code>prekey_id</code> for <code>suite</code>, reject.<a href="#secti
 </li>
         <li id="section-12-2.7">
           <p id="section-12-2.7.1">If the plaintext is shorter than <code>45 + Nik + Nsig</code> bytes, reject.
-(After step 3 this cannot occur with the AEADs of this document;
+(After step 3 this cannot occur with the AEAD of this document;
 the check is kept for robustness.)
-Parse the Inner Message. If <code>content_type</code> is not 0x01, 0x02 or
-0x03, if the plaintext length is not
+Parse the Inner Message. If <code>content_type</code> is not 0x01, 0x02, 0x03,
+0x04 or 0x05, if the plaintext length is not
 <code>45 + Nik + content_length + Nsig</code>, or if <code>content_length</code> does not
 meet the constraint of <code>content_type</code>, reject.<a href="#section-12-2.7.1" class="pilcrow">¶</a></p>
 </li>
         <li id="section-12-2.8">
           <p id="section-12-2.8.1">If <code>sender</code> is not <code>SHA256("PQSM-v1-node-id" || 0x00 ||
-uint8(suite) || sender_ik)</code>, or <code>sender</code> is <code>ZERO_ID</code> or the node's
-own Node Identifier, reject.<a href="#section-12-2.8.1" class="pilcrow">¶</a></p>
+uint8(suite) || sender_ik)</code>, or <code>sender</code> is <code>ZERO_ID</code> or equal to
+<code>receiver</code>, reject.<a href="#section-12-2.8.1" class="pilcrow">¶</a></p>
 </li>
         <li id="section-12-2.9">
           <p id="section-12-2.9.1">If <code>Verify(sender_ik, message_signed_data, signature)</code> fails,
 reject.<a href="#section-12-2.9.1" class="pilcrow">¶</a></p>
 </li>
         <li id="section-12-2.10">
-          <p id="section-12-2.10.1">If the peer table has a record for <code>sender</code> and <code>sequence</code> is not
-greater than its <code>last_sequence</code>, reject.<a href="#section-12-2.10.1" class="pilcrow">¶</a></p>
+          <p id="section-12-2.10.1">If <code>sender</code> is retired (<a href="#retirement-status" class="auto internal xref">Section 14.1</a>), reject, unless
+<code>content_type</code> is Retirement Notice and <code>content</code> is a Retirement
+message for <code>sender</code>. If the peer table has a record for <code>sender</code>
+and <code>sequence</code> is not greater than its <code>last_sequence</code>, reject.<a href="#section-12-2.10.1" class="pilcrow">¶</a></p>
 </li>
         <li id="section-12-2.11">
           <p id="section-12-2.11.1">If <code>content_type</code> is Acknowledgment and <code>status</code> is not 0x00, 0x01
-or 0x02, reject. If the peer table has no record for <code>sender</code> and
-the node's limit on the rate of creation of new peer records
-(<a href="#security" class="auto internal xref">Section 16</a>) is exceeded, reject.<a href="#section-12-2.11.1" class="pilcrow">¶</a></p>
+or 0x02, reject. If <code>content_type</code> is Retirement Notice and
+<code>content</code> is not a Revocation or Rotation message with the same
+<code>suite</code> as <code>M</code> that the node accepts in its current state
+(<a href="#processing-retirement" class="auto internal xref">Section 14.3</a>), reject. If the peer table has no
+record for <code>sender</code> and the node's limit on the rate of creation of
+new peer records (<a href="#security" class="auto internal xref">Section 17</a>) is exceeded, reject.<a href="#section-12-2.11.1" class="pilcrow">¶</a></p>
 </li>
         <li id="section-12-2.12">
           <p id="section-12-2.12.1">Accept the message:<a href="#section-12-2.12.1" class="pilcrow">¶</a></p>
@@ -2070,15 +2522,20 @@ prekey <code>prekey_id</code>.<a href="#section-12-2.12.2.1.1" class="pilcrow">�
 not exist, and set its <code>last_sequence</code> to <code>sequence</code>.<a href="#section-12-2.12.2.2.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-12-2.12.2.3">
-              <p id="section-12-2.12.2.3.1">Deliver <code>sender</code>, <code>content_type</code> and <code>content</code> to the
-application.<a href="#section-12-2.12.2.3.1" class="pilcrow">¶</a></p>
+              <p id="section-12-2.12.2.3.1">If <code>content_type</code> is Retirement Notice, apply the carried
+Revocation or Rotation message, as checked in step 11
+(<a href="#processing-retirement" class="auto internal xref">Section 14.3</a>).<a href="#section-12-2.12.2.3.1" class="pilcrow">¶</a></p>
+</li>
+            <li class="normal" id="section-12-2.12.2.4">
+              <p id="section-12-2.12.2.4.1">Deliver <code>sender</code>, <code>content_type</code> and <code>content</code> to the
+application.<a href="#section-12-2.12.2.4.1" class="pilcrow">¶</a></p>
 </li>
           </ul>
 </li>
       </ol>
-<p id="section-12-3">A node changes its state only in step 12. A rejected message therefore
-never changes the state, and each Inner Message is accepted at most once
-(<a href="#security" class="auto internal xref">Section 16</a>).<a href="#section-12-3" class="pilcrow">¶</a></p>
+<p id="section-12-3">When it processes a Sealed Message, a node changes its state only in
+step 12. A rejected message therefore never changes the state, and each
+Inner Message is accepted at most once (<a href="#security" class="auto internal xref">Section 17</a>).<a href="#section-12-3" class="pilcrow">¶</a></p>
 <p id="section-12-4">Since a Node Identifier is the hash of the identity public key, and
 assuming that SHA-256 is collision resistant, an existing peer record
 always contains the same identity public key as any later accepted
@@ -2090,22 +2547,94 @@ message from that peer.<a href="#section-12-4" class="pilcrow">¶</a></p>
       <h2 id="name-relays-and-prekey-distribut">
 <a href="#section-13" class="section-number selfRef">13. </a><a href="#name-relays-and-prekey-distribut" class="section-name selfRef">Relays and Prekey Distribution</a>
       </h2>
-<div id="relay-behavior">
+<div id="node-relays">
 <section id="section-13.1">
-        <h3 id="name-relay-behavior">
-<a href="#section-13.1" class="section-number selfRef">13.1. </a><a href="#name-relay-behavior" class="section-name selfRef">Relay Behavior</a>
+        <h3 id="name-relays-of-a-node">
+<a href="#section-13.1" class="section-number selfRef">13.1. </a><a href="#name-relays-of-a-node" class="section-name selfRef">Relays of a Node</a>
         </h3>
-<p id="section-13.1-1">A relay stores Prekey Records and forwards Sealed Messages. Relays are
-not trusted for any security property of PQSM.<a href="#section-13.1-1" class="pilcrow">¶</a></p>
-<p id="section-13.1-2">On receiving a Publish message, a relay <span class="bcp14">MUST</span> compute <code>NodeID</code> from
-<code>suite</code> and <code>ik</code>, and <span class="bcp14">MUST</span> discard every Prekey Record that is not valid
-for that <code>ik</code> and <code>NodeID</code>. It then stores <code>ik</code> for that node. It
+<p id="section-13.1-1">Each identity key of a node has a relay list: a valid RelayList
+(<a href="#relay-addresses" class="auto internal xref">Section 8.4</a>) of the relays at which the node receives Sealed
+Messages for that key. The node chooses these relays. A node:<a href="#section-13.1-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-13.1-2.1">
+            <p id="section-13.1-2.1.1">publishes the prekeys of the identity key at each relay of its relay
+list, and retrieves the Sealed Messages stored for it at each of them
+(<a href="#retrieval" class="auto internal xref">Section 13.3</a>);<a href="#section-13.1-2.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-13.1-2.2">
+            <p id="section-13.1-2.2.1">publishes prekeys at a relay before it adds the relay to a relay list
+that it gives to other nodes;<a href="#section-13.1-2.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-13.1-2.3">
+            <p id="section-13.1-2.3.1"><span class="bcp14">MUST</span> continue to retrieve from a relay that it removed from its relay
+list until 30 days after it last published prekeys there, and at
+least once after that moment, since senders can hold Bundles from
+that relay until then;<a href="#section-13.1-2.3.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-13.1-2.4">
+            <p id="section-13.1-2.4.1">gives its relay list to other nodes in a Contact (<a href="#contacts" class="auto internal xref">Section 8.4.1</a>), and
+sends it to its peers in a Relay List content (<a href="#inner" class="auto internal xref">Section 8.3</a>) whenever it
+changes.<a href="#section-13.1-2.4.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<p id="section-13.1-3">A node records in its relay table, for a Node Identifier <code>N</code>:<a href="#section-13.1-3" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-13.1-4.1">
+            <p id="section-13.1-4.1.1">the relay list of a Contact for <code>N</code> that the application gives it;<a href="#section-13.1-4.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-13.1-4.2">
+            <p id="section-13.1-4.2.1">the relay list of a Relay List content that it accepts from <code>N</code>,
+with any of its identity keys, if no Relay List content from <code>N</code> is
+recorded, or if its <code>sequence</code> is greater than that of the one
+recorded. The <code>sequence</code> numbers of <code>N</code> come from one counter
+(<a href="#sequence" class="auto internal xref">Section 10</a>), so the greatest is the most recent; a Relay List that
+arrives after a more recent one changes nothing;<a href="#section-13.1-4.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-13.1-4.3">
+            <p id="section-13.1-4.3.1">when it accepts a Rotation for <code>N</code> whose successor is verified
+(<a href="#rotation" class="auto internal xref">Section 8.10</a>), or verifies the successor of a Rotation later
+(<a href="#processing-retirement" class="auto internal xref">Section 14.3</a>), and has no relay list for the
+successor, the relay
+list of <code>N</code>, as the relay list of the successor, without a
+<code>sequence</code>. The owner publishes the successor's prekeys there (see
+below).<a href="#section-13.1-4.3.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<p id="section-13.1-5">To send to <code>N</code>, a node sends its Fetch for <code>N</code> to a relay of the relay
+list of <code>N</code> in its relay table, and sends each Sealed Message to the
+relay that answered with the Bundle that it uses for that message. A
+node that has no relay list for <code>N</code> cannot send to <code>N</code>. A node <span class="bcp14">SHOULD</span>
+send all its messages to <code>N</code> through the same relay, and use another
+relay of the list only when that relay does not answer: messages to
+one recipient through two relays can be retrieved in another order than
+they were sent, and the earlier one is then rejected (<a href="#receiving" class="auto internal xref">Section 12</a>,
+step 10). A node <span class="bcp14">SHOULD</span> send its Relay List to a peer in or before its
+first messages to that peer, so that the peer can answer it.<a href="#section-13.1-5" class="pilcrow">¶</a></p>
+<p id="section-13.1-6">A node that replaces an identity key with a Rotation <span class="bcp14">SHOULD</span> publish the
+prekeys of the successor at the relays of the relay list of the retired
+key, and keep them there until at least 30 days after the Rotation, so
+that peers find the successor where they found the retired key
+(<a href="#processing-retirement" class="auto internal xref">Section 14.3</a>).<a href="#section-13.1-6" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="relay-behavior">
+<section id="section-13.2">
+        <h3 id="name-relay-behavior">
+<a href="#section-13.2" class="section-number selfRef">13.2. </a><a href="#name-relay-behavior" class="section-name selfRef">Relay Behavior</a>
+        </h3>
+<p id="section-13.2-1">A relay stores Prekey Records and Sealed Messages. Relays are
+not trusted for any security property of PQSM.<a href="#section-13.2-1" class="pilcrow">¶</a></p>
+<p id="section-13.2-2">On receiving a Publish message, a relay <span class="bcp14">MUST</span> compute <code>NodeID</code> from
+<code>suite</code> and <code>ik</code>, <span class="bcp14">MUST</span> reject the Publish if that Node Identifier is
+retired (<a href="#relay-retirement" class="auto internal xref">Section 13.4</a>), and <span class="bcp14">MUST</span> discard every Prekey Record
+that is not valid for that <code>ik</code> and <code>NodeID</code>. It then stores <code>ik</code> for
+that node. It
 stores the valid signed prekey if it stores no signed prekey for that
 node, or if its <code>not_after</code> is later than that of the signed prekey it
 currently stores for that node. It then processes the valid one-time
 prekeys in order, storing each one whose <code>prekey_id</code> it has not stored
-for that node before, including earlier in the same Publish.<a href="#section-13.1-2" class="pilcrow">¶</a></p>
-<p id="section-13.1-3">On receiving a Fetch message for a Node Identifier and suite for which
+for that node before, including earlier in the same Publish.<a href="#section-13.2-2" class="pilcrow">¶</a></p>
+<p id="section-13.2-3">On receiving a Fetch message for a Node Identifier and suite for which
 it stores a signed prekey, a relay answers with a Bundle containing the
 identity public key, the signed prekey and, if it has one, a one-time
 prekey. A relay <span class="bcp14">MUST</span> remove a one-time prekey from its storage when it
@@ -2113,248 +2642,866 @@ includes it in a Bundle, and <span class="bcp14">MUST NOT</span> include the sam
 in two Bundles. A relay <span class="bcp14">MUST NOT</span> include in a Bundle a Prekey Record
 whose <code>not_after</code> is not greater than now, and <span class="bcp14">SHOULD</span> delete such
 records; it <span class="bcp14">MAY</span> forget the <code>prekey_id</code> of a one-time prekey after its
-<code>not_after</code>. A relay that stores no unexpired signed prekey for that
-node does not answer.<a href="#section-13.1-3" class="pilcrow">¶</a></p>
-<p id="section-13.1-4">A relay forwards each Sealed Message towards the node identified by its
-<code>receiver</code>. A relay <span class="bcp14">MUST</span> reject a Sealed Message whose <code>body_length</code> is
-less than <code>37 + Nenc + Nt + 45 + Nik + Nsig</code>. It <span class="bcp14">MAY</span> store Sealed
-Messages for nodes that are offline. A relay <span class="bcp14">MUST NOT</span> modify a message.<a href="#section-13.1-4" class="pilcrow">¶</a></p>
-<p id="section-13.1-5">How a node retrieves the Sealed Messages stored for it is outside the
-scope of this document. Retrieval <span class="bcp14">SHOULD</span> be authenticated, for example
-by a signature of the node's identity key over a challenge chosen by
-the relay; otherwise any party can retrieve, and thereby suppress,
-another node's messages.<a href="#section-13.1-5" class="pilcrow">¶</a></p>
+<code>not_after</code>, after which only the owner's rule that a <code>prekey_id</code> is
+never reused (<a href="#prekeys" class="auto internal xref">Section 7</a>) prevents that identifier from being stored
+again. A relay that stores no unexpired signed prekey for that
+node does not answer. A relay answers a Fetch for a retired Node
+Identifier as specified in <a href="#relay-retirement" class="auto internal xref">Section 13.4</a>, and never with a
+Bundle.<a href="#section-13.2-3" class="pilcrow">¶</a></p>
+<p id="section-13.2-4">A relay stores each Sealed Message for the node identified by its
+<code>receiver</code> until that node retrieves it (<a href="#retrieval" class="auto internal xref">Section 13.3</a>). A relay <span class="bcp14">MUST</span>
+reject a Sealed Message whose <code>body_length</code> is less than
+<code>37 + Nenc + Nt + 45 + Nik + Nsig</code>, or whose <code>receiver</code> is not a Node
+Identifier for which it has, in the last 30 days, accepted a Publish
+with a valid signed prekey. A
+relay <span class="bcp14">MUST NOT</span> modify a message. A relay does not forward messages to
+other relays: a sender sends each Sealed Message to a relay of the
+recipient (<a href="#node-relays" class="auto internal xref">Section 13.1</a>).<a href="#section-13.2-4" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="retrieval">
+<section id="section-13.3">
+        <h3 id="name-retrieving-stored-messages">
+<a href="#section-13.3" class="section-number selfRef">13.3. </a><a href="#name-retrieving-stored-messages" class="section-name selfRef">Retrieving Stored Messages</a>
+        </h3>
+<p id="section-13.3-1">A node retrieves the Sealed Messages stored for one of its identity
+keys over a stream connection to the relay:<a href="#section-13.3-1" class="pilcrow">¶</a></p>
+<ol start="1" type="1" class="normal type-1" id="section-13.3-2">
+<li id="section-13.3-2.1">
+            <p id="section-13.3-2.1.1">The node sends a Retrieve Request with its Node Identifier.<a href="#section-13.3-2.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li id="section-13.3-2.2">
+            <p id="section-13.3-2.2.1">The relay answers with a Challenge, whose <code>challenge</code> is 32 bytes
+from a cryptographically secure random number generator, new for
+each Challenge.<a href="#section-13.3-2.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li id="section-13.3-2.3">
+            <p id="section-13.3-2.3.1">The node sends a Retrieve, signed with the identity key over that
+challenge and over the address at which it reached the relay.<a href="#section-13.3-2.3.1" class="pilcrow">¶</a></p>
+</li>
+          <li id="section-13.3-2.4">
+            <p id="section-13.3-2.4.1">The relay <span class="bcp14">MUST</span> reject the Retrieve, and close the connection, unless:
+the last Challenge that the relay sent on this connection was sent
+less than 60 seconds before, and no earlier Retrieve used it; the
+Node Identifier of <code>ik</code> for <code>suite</code> is that of the Retrieve Request
+that this Challenge answered; <code>relay</code> is equal, byte for byte, to one
+of the relay's own addresses, which are the RelayAddress values under
+which it is listed in relay lists; the Node Identifier is not revoked
+(<a href="#relay-retirement" class="auto internal xref">Section 13.4</a>); and <code>Verify(ik, retrieve_signed_data,
+signature)</code> succeeds.<a href="#section-13.3-2.4.1" class="pilcrow">¶</a></p>
+</li>
+          <li id="section-13.3-2.5">
+            <p id="section-13.3-2.5.1">Otherwise the relay sends the Sealed Messages that it stores for
+that Node Identifier, in the order in which it received them, and
+then a Retrieval End whose <code>count</code> is their number and whose <code>batch</code>
+is 0. These messages form batch 0 of the connection.<a href="#section-13.3-2.5.1" class="pilcrow">¶</a></p>
+</li>
+          <li id="section-13.3-2.6">
+            <p id="section-13.3-2.6.1">After it has processed them (<a href="#receiving" class="auto internal xref">Section 12</a>), the node sends a
+Retrieval Ack whose <code>batch</code> is that of the Retrieval End. The relay
+then deletes the messages of that batch. A relay that receives no
+Retrieval Ack for a batch keeps its messages, and sends them again
+at the next retrieval, on a new connection.<a href="#section-13.3-2.6.1" class="pilcrow">¶</a></p>
+</li>
+        </ol>
+<p id="section-13.3-3">On the same connection, the relay <span class="bcp14">MAY</span> then send Sealed Messages that
+arrive later, as further batches, numbered 1, 2 and so on, each followed
+by its Retrieval End. A batch contains only messages that the relay has
+not yet sent on this connection, and the relay sends a batch only after
+it has received the Retrieval Ack of the previous one. A connection is
+used for one retrieval: a relay ignores a Retrieve Request on a
+connection on which a Retrieve has been accepted. The relay deletes the
+messages of a batch when it receives a Retrieval Ack with that batch
+number, and ignores a Retrieval Ack whose <code>batch</code> names no batch of the
+connection, or one that it has already deleted.<a href="#section-13.3-3" class="pilcrow">¶</a></p>
+<p id="section-13.3-4">A node <span class="bcp14">SHOULD NOT</span> send the Retrieval Ack of a batch in which it
+rejected a message only because its limit on the creation of new peer
+records was exceeded (<a href="#receiving" class="auto internal xref">Section 12</a>, step 11); it retrieves the batch
+again later, when the messages that it accepted are rejected as
+replays and the others can be accepted. It closes the connection, so
+that the relay sends it no later batch before the messages of this
+one, and retrieves again on a new connection.<a href="#section-13.3-4" class="pilcrow">¶</a></p>
+<p id="section-13.3-5">A node <span class="bcp14">SHOULD</span> retrieve from each of its relays at least once a day. A
+message encrypted to a one-time prekey of a key that is not retired just
+before the prekey's <code>not_after</code> can then still be decrypted, since the
+node keeps the private key for two days after <code>not_after</code> (<a href="#prekeys" class="auto internal xref">Section 7</a>).<a href="#section-13.3-5" class="pilcrow">¶</a></p>
+<p id="section-13.3-6">Because the signature covers the relay's address, a relay cannot use a
+Retrieve that it receives to retrieve the node's messages from another
+relay. A Sealed Message that a node receives twice is rejected the
+second time (<a href="#receiving" class="auto internal xref">Section 12</a>), so sending a batch again after a lost
+Retrieval Ack is safe. A relay <span class="bcp14">MAY</span> delete stored Sealed Messages that
+nobody retrieves, under its storage limits (<a href="#security" class="auto internal xref">Section 17</a>).<a href="#section-13.3-6" class="pilcrow">¶</a></p>
+<p id="section-13.3-7">The owner rules of <a href="#retiring" class="auto internal xref">Section 14.2</a> do not forbid signing a Retrieve: a
+node can retrieve the messages addressed to a rotated identity for as
+long as it holds its identity private key.<a href="#section-13.3-7" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="relay-retirement">
+<section id="section-13.4">
+        <h3 id="name-retirement-messages-at-a-re">
+<a href="#section-13.4" class="section-number selfRef">13.4. </a><a href="#name-retirement-messages-at-a-re" class="section-name selfRef">Retirement Messages at a Relay</a>
+        </h3>
+<p id="section-13.4-1">A relay records a retirement status (<a href="#retirement-status" class="auto internal xref">Section 14.1</a>) for Node
+Identifiers, and stores the Retirement messages that justify it.<a href="#section-13.4-1" class="pilcrow">¶</a></p>
+<p id="section-13.4-2">On receiving a Revocation or Rotation message, from any party, a relay
+<span class="bcp14">MUST</span> reject it if it is not valid (<a href="#revocation" class="auto internal xref">Section 8.9</a>, <a href="#rotation" class="auto internal xref">Section 8.10</a>) or if
+it does not change the status of its Node Identifier <code>N</code>
+(<a href="#retirement-status" class="auto internal xref">Section 14.1</a>). Otherwise the relay records the new status of
+<code>N</code>, stores the message, and deletes every Prekey Record it stores for
+<code>N</code>. A relay then stores for <code>N</code>:<a href="#section-13.4-2" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-13.4-3.1">
+            <p id="section-13.4-3.1.1">the Revocation, if <code>N</code> was revoked by a Revocation; the relay <span class="bcp14">MAY</span>
+then delete the Rotations it stored for <code>N</code>;<a href="#section-13.4-3.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-13.4-3.2">
+            <p id="section-13.4-3.2.1">the Rotation, if <code>N</code> is rotated;<a href="#section-13.4-3.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-13.4-3.3">
+            <p id="section-13.4-3.3.1">both Rotations, if <code>N</code> was revoked by two Rotations that conflict
+(<a href="#rotation" class="auto internal xref">Section 8.10</a>). A Revocation that the relay receives afterwards does
+not change the status of <code>N</code>, and is rejected.<a href="#section-13.4-3.3.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<p id="section-13.4-4">A relay does not check whether the successor of a Rotation is verified
+(<a href="#rotation" class="auto internal xref">Section 8.10</a>): this is for each node to do.<a href="#section-13.4-4" class="pilcrow">¶</a></p>
+<p id="section-13.4-5">A relay answers a Fetch for a retired Node Identifier with the
+Revocation, if it stores one for it, and otherwise with the Rotation or
+the two Rotations that it stores for it. A node that these messages
+concern (<a href="#processing-retirement" class="auto internal xref">Section 14.3</a>) and that has no status for the Node
+Identifier thereby reaches the status that the relay recorded; a node
+that already has a status for it reaches that status or revoked.<a href="#section-13.4-5" class="pilcrow">¶</a></p>
+<p id="section-13.4-6">A relay <span class="bcp14">MUST NOT</span> change a retirement status other than as specified in
+<a href="#retirement-status" class="auto internal xref">Section 14.1</a>, and <span class="bcp14">SHOULD NOT</span> delete one: a relay that deletes
+the status of a revoked Node Identifier can again be made to distribute
+prekeys signed with the exposed key.<a href="#section-13.4-6" class="pilcrow">¶</a></p>
+<p id="section-13.4-7">A relay continues to store Sealed Messages addressed to a rotated Node
+Identifier, which its owner can still retrieve and receive
+(<a href="#retiring" class="auto internal xref">Section 14.2</a>). A relay <span class="bcp14">SHOULD NOT</span> store or hand out Sealed Messages
+addressed to a revoked Node Identifier, and <span class="bcp14">SHOULD</span> delete those it
+stores: the prekey private
+keys of a revoked identity may be in the hands of an attacker.<a href="#section-13.4-7" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="processing-bundle">
-<section id="section-13.2">
+<section id="section-13.5">
         <h3 id="name-processing-a-bundle">
-<a href="#section-13.2" class="section-number selfRef">13.2. </a><a href="#name-processing-a-bundle" class="section-name selfRef">Processing a Bundle</a>
+<a href="#section-13.5" class="section-number selfRef">13.5. </a><a href="#name-processing-a-bundle" class="section-name selfRef">Processing a Bundle</a>
         </h3>
-<p id="section-13.2-1">A Bundle answers the Fetch for Node Identifier
+<p id="section-13.5-1">A Bundle answers the Fetch for Node Identifier
 <code>N = SHA256("PQSM-v1-node-id" || 0x00 || uint8(suite) || ik)</code> and suite
 <code>suite</code>, where <code>suite</code> and <code>ik</code> are those of the Bundle. A Fetch is
 outstanding from when the node sends it until a Bundle answering it is
-accepted; a rejected Bundle does not change this. A node <span class="bcp14">MAY</span> consider
-a Fetch no longer outstanding after a local timeout.<a href="#section-13.2-1" class="pilcrow">¶</a></p>
-<p id="section-13.2-2">A node <span class="bcp14">MUST</span> reject a Bundle unless it answers an outstanding Fetch, its
+accepted, or a Retirement message for <code>N</code> is accepted
+(<a href="#processing-retirement" class="auto internal xref">Section 14.3</a>); a rejected message does not change this.
+A node can have several Fetches for <code>N</code> outstanding, for example to
+obtain several one-time prekeys. Each accepted Bundle for <code>N</code> ends
+exactly one of them, and an accepted Retirement message for <code>N</code> ends
+all of them.
+A relay does not answer every Fetch, so a node <span class="bcp14">SHOULD</span> consider a Fetch
+no longer outstanding after a local timeout.<a href="#section-13.5-1" class="pilcrow">¶</a></p>
+<p id="section-13.5-2">A node <span class="bcp14">MUST</span> reject a Bundle unless it answers an outstanding Fetch, <code>N</code>
+is not retired (<a href="#retirement-status" class="auto internal xref">Section 14.1</a>), its
 signed prekey is a valid Prekey Record of kind 0x01, and its one-time
 prekey, if present, is a valid Prekey Record of kind 0x02
-(<a href="#prekeys" class="auto internal xref">Section 7</a>).<a href="#section-13.2-2" class="pilcrow">¶</a></p>
+(<a href="#prekeys" class="auto internal xref">Section 7</a>).<a href="#section-13.5-2" class="pilcrow">¶</a></p>
 </section>
 </div>
-<div id="sending-a-sealed-message">
-<section id="section-13.3">
+<div id="sending">
+<section id="section-13.6">
         <h3 id="name-sending-a-sealed-message">
-<a href="#section-13.3" class="section-number selfRef">13.3. </a><a href="#name-sending-a-sealed-message" class="section-name selfRef">Sending a Sealed Message</a>
+<a href="#section-13.6" class="section-number selfRef">13.6. </a><a href="#name-sending-a-sealed-message" class="section-name selfRef">Sending a Sealed Message</a>
         </h3>
-<p id="section-13.3-1">To send content to node <code>N</code>, a sender:<a href="#section-13.3-1" class="pilcrow">¶</a></p>
-<ol start="1" type="1" class="normal type-1" id="section-13.3-2">
-<li id="section-13.3-2.1">
-            <p id="section-13.3-2.1.1">obtains a valid Bundle for <code>N</code>;<a href="#section-13.3-2.1.1" class="pilcrow">¶</a></p>
+<p id="section-13.6-1">To send content to node <code>N</code>, a sender:<a href="#section-13.6-1" class="pilcrow">¶</a></p>
+<ol start="1" type="1" class="normal type-1" id="section-13.6-2">
+<li id="section-13.6-2.1">
+            <p id="section-13.6-2.1.1">obtains a Bundle for <code>N</code> that it accepted (<a href="#processing-bundle" class="auto internal xref">Section 13.5</a>)
+and whose signed prekey's <code>not_after</code> is greater than now;<a href="#section-13.6-2.1.1" class="pilcrow">¶</a></p>
 </li>
-          <li id="section-13.3-2.2">
-            <p id="section-13.3-2.2.1">selects the one-time prekey of the Bundle if there is one and the
-sender has not already encrypted a message to it, and the signed
-prekey otherwise;<a href="#section-13.3-2.2.1" class="pilcrow">¶</a></p>
+          <li id="section-13.6-2.2">
+            <p id="section-13.6-2.2.1">selects the one-time prekey of the Bundle if there is one, its
+<code>not_after</code> is greater than now, and the sender has not already
+encrypted a message to it; and the signed prekey otherwise;<a href="#section-13.6-2.2.1" class="pilcrow">¶</a></p>
 </li>
-          <li id="section-13.3-2.3">
-            <p id="section-13.3-2.3.1">increments its sequence counter, builds the Inner Message and
-encrypts it (<a href="#encryption" class="auto internal xref">Section 9</a>).<a href="#section-13.3-2.3.1" class="pilcrow">¶</a></p>
+          <li id="section-13.6-2.3">
+            <p id="section-13.6-2.3.1">increments its sequence counter, builds the Inner Message and
+encrypts it (<a href="#encryption" class="auto internal xref">Section 9</a>).<a href="#section-13.6-2.3.1" class="pilcrow">¶</a></p>
 </li>
         </ol>
-<p id="section-13.3-3">A sender <span class="bcp14">MUST NOT</span> encrypt two messages to the same one-time prekey. To
+<p id="section-13.6-3">A sender <span class="bcp14">MUST NOT</span> send a Sealed Message to a Node Identifier that is
+retired (<a href="#retirement-status" class="auto internal xref">Section 14.1</a>).<a href="#section-13.6-3" class="pilcrow">¶</a></p>
+<p id="section-13.6-4">A sender <span class="bcp14">MUST NOT</span> encrypt two messages to the same one-time prekey. To
 this end, a sender remembers, for each one-time prekey it has encrypted
 a message to, the suite, the recipient's Node Identifier and the
 <code>prekey_id</code>; it <span class="bcp14">MAY</span> forget an entry after the prekey's <code>not_after</code>. A
 sender <span class="bcp14">MAY</span> reuse the signed prekey of a Bundle for several messages
-until its <code>not_after</code>.<a href="#section-13.3-3" class="pilcrow">¶</a></p>
+until its <code>not_after</code>.<a href="#section-13.6-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
 </div>
-<div id="message-exchanges">
+<div id="retirement">
 <section id="section-14">
+      <h2 id="name-retiring-an-identity-key">
+<a href="#section-14" class="section-number selfRef">14. </a><a href="#name-retiring-an-identity-key" class="section-name selfRef">Retiring an Identity Key</a>
+      </h2>
+<p id="section-14-1">A node retires an identity key when it stops using it. There are two
+Retirement messages:<a href="#section-14-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-14-2.1">
+          <p id="section-14-2.1.1">A Revocation (<a href="#revocation" class="auto internal xref">Section 8.9</a>) declares that the identity key is no
+longer valid, and names no replacement. It is the message to sign
+when the private key may have been exposed, and the message to have
+ready for when it is lost.<a href="#section-14-2.1.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-14-2.2">
+          <p id="section-14-2.2.1">A Rotation (<a href="#rotation" class="auto internal xref">Section 8.10</a>) declares that the identity key is no longer
+valid, and names the identity key that replaces it. It is the message
+to sign for a planned replacement, when the node has no reason to
+believe that the private key has been exposed. A node <span class="bcp14">SHOULD</span> perform
+such a replacement at least every 90 days (<a href="#security" class="auto internal xref">Section 17</a>).<a href="#section-14-2.2.1" class="pilcrow">¶</a></p>
+</li>
+      </ul>
+<p id="section-14-3">Both are signed with the retired key, can be verified by any party, and
+are not addressed to a recipient: any party can store and forward them.<a href="#section-14-3" class="pilcrow">¶</a></p>
+<div id="retirement-status">
+<section id="section-14.1">
+        <h3 id="name-retirement-status">
+<a href="#section-14.1" class="section-number selfRef">14.1. </a><a href="#name-retirement-status" class="section-name selfRef">Retirement Status</a>
+        </h3>
+<p id="section-14.1-1">Nodes and relays record a retirement status for Node Identifiers, in
+one retirement table for each suite that they support (<a href="#node-state" class="auto internal xref">Section 11</a>).
+A Node Identifier with no recorded status is active.
+Otherwise it is retired, and its status is one of:<a href="#section-14.1-1" class="pilcrow">¶</a></p>
+<span class="break"></span><dl class="dlParallel" id="section-14.1-2">
+          <dt id="section-14.1-2.1">rotated:</dt>
+          <dd style="margin-left: 1.5em" id="section-14.1-2.2">
+            <p id="section-14.1-2.2.1">One Rotation was accepted for it. The status includes the
+<code>new_suite</code>, <code>new_node_id</code> and <code>SHA256(successor)</code> of that Rotation.<a href="#section-14.1-2.2.1" class="pilcrow">¶</a></p>
+</dd>
+          <dd class="break"></dd>
+<dt id="section-14.1-2.3">revoked:</dt>
+          <dd style="margin-left: 1.5em" id="section-14.1-2.4">
+            <p id="section-14.1-2.4.1">A Revocation was accepted for it, or two Rotations that conflict
+(<a href="#rotation" class="auto internal xref">Section 8.10</a>).<a href="#section-14.1-2.4.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+</dl>
+<p id="section-14.1-3">A valid Retirement message for a Node Identifier <code>N</code> changes the status
+of <code>N</code> as shown in <a href="#status-table" class="auto internal xref">Table 4</a>. In every other case it does not
+change the status of <code>N</code>.<a href="#section-14.1-3" class="pilcrow">¶</a></p>
+<span id="name-changes-of-retirement-statu"></span><div id="status-table">
+<table class="center" id="table-4">
+          <caption>
+<a href="#table-4" class="selfRef">Table 4</a>:
+<a href="#name-changes-of-retirement-statu" class="selfRef">Changes of Retirement Status</a>
+          </caption>
+<thead>
+            <tr>
+              <th class="text-left" rowspan="1" colspan="1">Message</th>
+              <th class="text-left" rowspan="1" colspan="1">Status of N</th>
+              <th class="text-left" rowspan="1" colspan="1">New status of N</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">Revocation</td>
+              <td class="text-left" rowspan="1" colspan="1">active</td>
+              <td class="text-left" rowspan="1" colspan="1">revoked</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">Revocation</td>
+              <td class="text-left" rowspan="1" colspan="1">rotated</td>
+              <td class="text-left" rowspan="1" colspan="1">revoked</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">Rotation</td>
+              <td class="text-left" rowspan="1" colspan="1">active</td>
+              <td class="text-left" rowspan="1" colspan="1">rotated, by this Rotation</td>
+            </tr>
+            <tr>
+              <td class="text-left" rowspan="1" colspan="1">Rotation</td>
+              <td class="text-left" rowspan="1" colspan="1">rotated, by a Rotation that conflicts with it</td>
+              <td class="text-left" rowspan="1" colspan="1">revoked</td>
+            </tr>
+          </tbody>
+        </table>
+</div>
+<p id="section-14.1-5">A status therefore never goes back: a retired Node Identifier never
+becomes active again, and a revoked Node Identifier stays revoked. The
+status that results from a set of valid Retirement messages for <code>N</code>
+does not depend on the order in which they are processed, nor on the
+suites that the party supports other than that of <code>N</code>.<a href="#section-14.1-5" class="pilcrow">¶</a></p>
+<p id="section-14.1-6">Two Rotations that conflict, both signed with the same key, show that
+this key is used by more than one party, or by a faulty one; <code>N</code> is
+then revoked. A Revocation also applies after a Rotation.
+In both cases, the successor named by the earlier Rotation is no longer
+vouched for by <code>N</code>; it remains a node of its own, with the status
+recorded for its own Node Identifier.<a href="#section-14.1-6" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="retiring">
+<section id="section-14.2">
+        <h3 id="name-retiring-ones-own-identity-">
+<a href="#section-14.2" class="section-number selfRef">14.2. </a><a href="#name-retiring-ones-own-identity-" class="section-name selfRef">Retiring One's Own Identity Key</a>
+        </h3>
+<p id="section-14.2-1">To retire an identity key, a node sends a Revocation or a Rotation to
+the relays to which it published prekeys of that identity (see
+<a href="#security" class="auto internal xref">Section 17</a> for an exception for a Rotation), and <span class="bcp14">SHOULD</span>
+send it to its peers in Retirement Notices (<a href="#inner" class="auto internal xref">Section 8.3</a>). A Retirement
+Notice for a key can be sent with that key itself, as its last
+messages, or with any other identity key of the same suite, such as a
+successor that uses the same suite. A successor that uses another suite
+cannot send it, since a Sealed Message has a single suite. For a
+Rotation, the node also needs the signature of the successor key
+(<a href="#rotation" class="auto internal xref">Section 8.10</a>), and <span class="bcp14">SHOULD</span> publish prekeys of the successor before it
+sends the Rotation.<a href="#section-14.2-1" class="pilcrow">¶</a></p>
+<p id="section-14.2-2">Before a node sends a Retirement message for its own identity key to
+any party, it applies the message to the state of the suite of that
+key: if the message changes the status of the key's Node Identifier
+(<a href="#retirement-status" class="auto internal xref">Section 14.1</a>), the node records the new status, considers
+every Fetch for that Node Identifier no longer outstanding, and
+discards every Bundle of it that it holds. It does so for each
+Retirement message that it sends, and keeps a copy of each.<a href="#section-14.2-2" class="pilcrow">¶</a></p>
+<p id="section-14.2-3">A peer that has recorded a Node Identifier as retired rejects every
+later Sealed Message from it, except a Retirement Notice that carries
+a Retirement message for that same Node Identifier (<a href="#receiving" class="auto internal xref">Section 12</a>,
+step 10). A node can therefore deliver every Retirement message for a
+key in Retirement Notices signed with that key, as long as it holds the
+key and the peer accepts its <code>sequence</code>. An attacker who holds a copy
+of the key can make a peer accept a <code>sequence</code> that the node cannot
+exceed; such a peer still obtains the message from a relay, with a
+Fetch.<a href="#section-14.2-3" class="pilcrow">¶</a></p>
+<p id="section-14.2-4">A node <span class="bcp14">MUST NOT</span> sign a Rotation for an identity key when it has reason
+to believe that the private key has been exposed: an attacker who holds
+the key can sign a Rotation that names a successor of its own
+(<a href="#security" class="auto internal xref">Section 17</a>). The node uses a Revocation instead, and distributes
+its new Node Identifier
+in the same way as it distributed the first one.<a href="#section-14.2-4" class="pilcrow">¶</a></p>
+<p id="section-14.2-5">From the moment it sends a Retirement message for an identity key to
+any party, or accepts one for it that it did not send
+(<a href="#processing-retirement" class="auto internal xref">Section 14.3</a>), a node:<a href="#section-14.2-5" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-14.2-6.1">
+            <p id="section-14.2-6.1.1"><span class="bcp14">MUST NOT</span> sign with that key any Prekey Record, any Rotation, any
+<code>successor_signed_data</code>, or any Inner Message other than a Retirement
+Notice that carries a Retirement message for that key;<a href="#section-14.2-6.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-14.2-6.2">
+            <p id="section-14.2-6.2.1"><span class="bcp14">MUST NOT</span> send a Rotation for that key other than the first Rotation
+that it signed and sent for it, and <span class="bcp14">MUST NOT</span> send that one after it
+has sent or accepted a Revocation for the key. In particular, it
+never sends a Rotation for that key that it did not sign itself. To
+send its Rotation again, the node sends the copy that it kept: a new
+signature of the successor, or any change of the named successor,
+gives a Rotation that conflicts with the first;<a href="#section-14.2-6.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-14.2-6.3">
+            <p id="section-14.2-6.3.1"><span class="bcp14">MUST NOT</span> publish prekeys of that identity;<a href="#section-14.2-6.3.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-14.2-6.4">
+            <p id="section-14.2-6.4.1"><span class="bcp14">SHOULD</span> delete the identity private key as soon as it has sent its
+Retirement Notices and, after a Rotation, has retrieved once from
+each relay of its relay list after that moment
+(<a href="#retrieval" class="auto internal xref">Section 13.3</a>), and <span class="bcp14">MUST</span> delete it no later than 30 days after that
+moment;<a href="#section-14.2-6.4.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-14.2-6.5">
+            <p id="section-14.2-6.5.1"><span class="bcp14">MUST</span> delete every prekey private key of that identity no later than
+30 days after that moment.<a href="#section-14.2-6.5.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<p id="section-14.2-7">After a Rotation, the node continues to process the Sealed Messages
+addressed to the retired identity for as long as it holds prekey
+private keys of that identity. It cannot acknowledge them, since the
+retired key signs no Acknowledgment (<a href="#exchanges" class="auto internal xref">Section 15</a>). The successor is a
+separate identity: it has its own Node Identifier, prekeys, sequence
+counter and peer table. When both use the same suite, they share the
+retirement table (<a href="#node-state" class="auto internal xref">Section 11</a>).<a href="#section-14.2-7" class="pilcrow">¶</a></p>
+<p id="section-14.2-8">After a Revocation, the node <span class="bcp14">SHOULD</span> delete every private key of that
+identity at once, including its prekey private keys; it <span class="bcp14">MAY</span> keep the
+identity private key until it has sent its Retirement Notices.<a href="#section-14.2-8" class="pilcrow">¶</a></p>
+<p id="section-14.2-9">A node <span class="bcp14">SHOULD</span> sign a Revocation when it generates an identity key pair,
+and store it apart from the private key, without sending it. It can
+then revoke the key after it has lost the private key, and it can
+revoke a key that it has already replaced with a Rotation, if it learns
+later that the key had been exposed. Any party that holds this
+Revocation can revoke the identity, so it has to be stored where other
+parties cannot read it.<a href="#section-14.2-9" class="pilcrow">¶</a></p>
+<p id="section-14.2-10">A node whose prekey private keys may have been exposed, while its
+identity private key was not, <span class="bcp14">SHOULD</span> perform a Rotation. PQSM has no
+message to withdraw individual prekeys; a Rotation makes relays delete
+all the prekeys of the retired identity, and makes senders stop using
+them.<a href="#section-14.2-10" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="processing-retirement">
+<section id="section-14.3">
+        <h3 id="name-processing-a-retirement-mes">
+<a href="#section-14.3" class="section-number selfRef">14.3. </a><a href="#name-processing-a-retirement-mes" class="section-name selfRef">Processing a Retirement Message</a>
+        </h3>
+<p id="section-14.3-1">A node receives a Retirement message either as a message of type 0x05
+or 0x06, for example in answer to a Fetch, or as the content of a
+Retirement Notice. In both cases, let <code>N</code> be the Node Identifier of
+<code>ik</code> for the <code>suite</code> of the Retirement message.<a href="#section-14.3-1" class="pilcrow">¶</a></p>
+<p id="section-14.3-2">A node <span class="bcp14">MUST</span> reject a Retirement message unless all of the following
+hold:<a href="#section-14.3-2" class="pilcrow">¶</a></p>
+<ol start="1" type="1" class="normal type-1" id="section-14.3-3">
+<li id="section-14.3-3.1">
+            <p id="section-14.3-3.1.1">The message is valid (<a href="#revocation" class="auto internal xref">Section 8.9</a>, <a href="#rotation" class="auto internal xref">Section 8.10</a>).<a href="#section-14.3-3.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li id="section-14.3-3.2">
+            <p id="section-14.3-3.2.1">The message concerns the node, which is the case if any of the
+following holds:<a href="#section-14.3-3.2.1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-14.3-3.2.2.1">
+                <p id="section-14.3-3.2.2.1.1">the node has a peer record for <code>N</code> in the peer table of one of its
+identity keys of that suite, a retirement status for <code>N</code>, an
+outstanding Fetch for <code>N</code>, or a Bundle of <code>N</code> that it has not
+discarded;<a href="#section-14.3-3.2.2.1.1" class="pilcrow">¶</a></p>
+</li>
+              <li class="normal" id="section-14.3-3.2.2.2">
+                <p id="section-14.3-3.2.2.2.1"><code>N</code> is one of its own Node Identifiers (<a href="#node-state" class="auto internal xref">Section 11</a>);<a href="#section-14.3-3.2.2.2.1" class="pilcrow">¶</a></p>
+</li>
+              <li class="normal" id="section-14.3-3.2.2.3">
+                <p id="section-14.3-3.2.2.3.1">the message is the content of a Retirement Notice whose <code>sender</code>
+is <code>N</code>.<a href="#section-14.3-3.2.2.3.1" class="pilcrow">¶</a></p>
+</li>
+            </ul>
+</li>
+          <li id="section-14.3-3.3">
+            <p id="section-14.3-3.3.1">The message changes the status of <code>N</code> (<a href="#retirement-status" class="auto internal xref">Section 14.1</a>).<a href="#section-14.3-3.3.1" class="pilcrow">¶</a></p>
+</li>
+        </ol>
+<p id="section-14.3-4">Rule 2 prevents an attacker from making a node store a status for an
+unlimited number of identities that it never dealt with. In its last
+case, the node creates a peer record for <code>N</code> in the same step, which is
+subject to the limit of step 11 of <a href="#receiving" class="auto internal xref">Section 12</a>.<a href="#section-14.3-4" class="pilcrow">¶</a></p>
+<p id="section-14.3-5">When it accepts a Retirement message, a node:<a href="#section-14.3-5" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-14.3-6.1">
+            <p id="section-14.3-6.1.1">records the new status of <code>N</code>;<a href="#section-14.3-6.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-14.3-6.2">
+            <p id="section-14.3-6.2.1">considers every Fetch for <code>N</code> no longer outstanding, and discards
+every Bundle and Prekey Record of <code>N</code> that it holds;<a href="#section-14.3-6.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-14.3-6.3">
+            <p id="section-14.3-6.3.1">informs the application of <code>N</code> and of its new status. If the status
+is rotated, this includes <code>new_suite</code> and <code>new_node_id</code>, and whether
+the successor is verified (<a href="#rotation" class="auto internal xref">Section 8.10</a>).<a href="#section-14.3-6.3.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<p id="section-14.3-7">An application <span class="bcp14">MUST NOT</span> treat <code>new_node_id</code> as the successor of <code>N</code>
+unless the successor is verified. A node that did not support
+<code>new_suite</code> when it accepted a Rotation <span class="bcp14">MAY</span> verify the successor later,
+from a copy that it stored, or from a Rotation that agrees with the
+recorded status and that it receives and rejects under rule 3. This
+changes no state other than the relay table (<a href="#node-relays" class="auto internal xref">Section 13.1</a>): if the
+successor is then verified, the node informs the application and, if
+it has no relay list for the successor, records that of <code>N</code> for it.<a href="#section-14.3-7" class="pilcrow">¶</a></p>
+<p id="section-14.3-8">From then on, the node rejects every Sealed Message whose <code>sender</code> is
+<code>N</code>, except a Retirement Notice that carries a Retirement message for
+<code>N</code> (<a href="#receiving" class="auto internal xref">Section 12</a>, step 10), and every Bundle for <code>N</code>
+(<a href="#processing-bundle" class="auto internal xref">Section 13.5</a>), and sends no Sealed Message to <code>N</code>.<a href="#section-14.3-8" class="pilcrow">¶</a></p>
+<p id="section-14.3-9">A node <span class="bcp14">MUST NOT</span> send a Fetch for a revoked Node Identifier: this status
+is final, and no answer to such a Fetch could be accepted. A node can
+send a Fetch for a rotated Node Identifier, to learn whether it has
+been revoked since. An application that relies on the successor of <code>N</code>
+          <span class="bcp14">SHOULD</span> do so before it gives the successor the trust of <code>N</code>.<a href="#section-14.3-9" class="pilcrow">¶</a></p>
+<p id="section-14.3-10">A node <span class="bcp14">MAY</span> store the Retirement messages it accepts, and forward them
+to other nodes in Retirement Notices. For a Retirement message for one
+of its own Node Identifiers, this is limited by <a href="#retiring" class="auto internal xref">Section 14.2</a>: the node
+can forward a Revocation, but no Rotation that it did not sign.<a href="#section-14.3-10" class="pilcrow">¶</a></p>
+<p id="section-14.3-11">A node can send a Fetch for one of its own Node Identifiers, and thereby
+learn whether a relay holds a Retirement message for it. A node applies
+the Retirement messages that it sends itself to its retirement table
+before it sends them (<a href="#retiring" class="auto internal xref">Section 14.2</a>), so a Retirement message for one of
+its own Node Identifiers that it accepts under the rules above was not
+sent by the node. A node that accepts such a message <span class="bcp14">MUST</span> treat the
+private key of that identity key as exposed, and stops using that key as
+specified in <a href="#retiring" class="auto internal xref">Section 14.2</a>, even if it has already deleted the key or the
+rest of its state. If the message is a Revocation, the identity is
+revoked and nothing more is needed; the node <span class="bcp14">MAY</span> forward the Revocation.
+If the message is a Rotation, the succession that another party signed
+has to be cancelled at the parties that received it:<a href="#section-14.3-11" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-14.3-12.1">
+            <p id="section-14.3-12.1.1">if the node can still sign a Revocation, or holds one signed in
+advance, it <span class="bcp14">SHOULD</span> send it;<a href="#section-14.3-12.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-14.3-12.2">
+            <p id="section-14.3-12.2.1">otherwise, if the node has sent a Rotation of its own, it <span class="bcp14">SHOULD</span>
+send the copy that it kept again: to relays as a message of type
+0x06, and to its peers in Retirement Notices, signed with that key
+if it still holds it or with another of its identity keys of the
+same suite. The two
+Rotations conflict, so every party that received the other one then
+records the identity as revoked (<a href="#retirement-status" class="auto internal xref">Section 14.1</a>). The node
+does not send the Rotation that it accepted: this would deliver the
+succession that it wants to cancel to parties that do not have it.<a href="#section-14.3-12.2.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<p id="section-14.3-13">A node that can do neither has no means to cancel that succession,
+which is why a node signs a Revocation in advance (<a href="#retiring" class="auto internal xref">Section 14.2</a>).<a href="#section-14.3-13" class="pilcrow">¶</a></p>
+<p id="section-14.3-14">A node records no status for a successor that it has not dealt with
+(rule 2), so the Retirement messages of the successor itself do not
+reach it in this way. Before an application treats <code>new_node_id</code> as the
+successor of <code>N</code>, the node <span class="bcp14">SHOULD</span> send a Fetch for it: a relay that
+holds a Retirement message for the successor answers with it, and the
+node then accepts it.<a href="#section-14.3-14" class="pilcrow">¶</a></p>
+<p id="section-14.3-15">PQSM does not redirect messages from a rotated Node Identifier to its
+successor: the application decides whether it sends to the successor,
+which is a new recipient with its own Bundles. An implementation that
+follows successors automatically <span class="bcp14">MUST</span> limit the number of Rotations it
+follows for one message, since a faulty node can sign Rotations that
+form a cycle.<a href="#section-14.3-15" class="pilcrow">¶</a></p>
+</section>
+</div>
+</section>
+</div>
+<div id="exchanges">
+<section id="section-15">
       <h2 id="name-message-exchanges">
-<a href="#section-14" class="section-number selfRef">14. </a><a href="#name-message-exchanges" class="section-name selfRef">Message Exchanges</a>
+<a href="#section-15" class="section-number selfRef">15. </a><a href="#name-message-exchanges" class="section-name selfRef">Message Exchanges</a>
       </h2>
 <ul class="normal">
-<li class="normal" id="section-14-1.1">
-          <p id="section-14-1.1.1">A node <span class="bcp14">SHOULD</span> answer a Data Request with a Data message whose
+<li class="normal" id="section-15-1.1">
+          <p id="section-15-1.1.1">A node <span class="bcp14">SHOULD</span> answer a Data Request with a Data message whose
 <code>data_id</code> is the requested identifier, or with an Acknowledgment with
-status Not Found.<a href="#section-14-1.1.1" class="pilcrow">¶</a></p>
+status Not Found.<a href="#section-15-1.1.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-14-1.2">
-          <p id="section-14-1.2.1">A node <span class="bcp14">MAY</span> answer an accepted Data message with an Acknowledgment.
-Nodes <span class="bcp14">MUST NOT</span> acknowledge an Acknowledgment, and <span class="bcp14">MUST NOT</span> send any
-response to a rejected message.<a href="#section-14-1.2.1" class="pilcrow">¶</a></p>
+        <li class="normal" id="section-15-1.2">
+          <p id="section-15-1.2.1">A node <span class="bcp14">MAY</span> answer an accepted Data message with an Acknowledgment.
+Nodes <span class="bcp14">MUST NOT</span> acknowledge an Acknowledgment, a Retirement Notice or
+a Relay List, and <span class="bcp14">MUST NOT</span> send any response to a rejected message.<a href="#section-15-1.2.1" class="pilcrow">¶</a></p>
 </li>
-        <li class="normal" id="section-14-1.3">
-          <p id="section-14-1.3.1">To answer, a node obtains a Bundle of the sender, using the Node
-Identifier of the accepted Inner Message.<a href="#section-14-1.3.1" class="pilcrow">¶</a></p>
+        <li class="normal" id="section-15-1.3">
+          <p id="section-15-1.3.1">To answer, a node obtains a Bundle of the sender at a relay of the
+sender's relay list (<a href="#node-relays" class="auto internal xref">Section 13.1</a>), using the Node Identifier of
+the accepted Inner Message, and answers with the
+identity key that accepted the message; no other identity key of the
+node answers for it.<a href="#section-15-1.3.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-15-1.4">
+          <p id="section-15-1.4.1">A retired identity sends no answer (<a href="#retiring" class="auto internal xref">Section 14.2</a>). A sender that
+expects an Acknowledgment from a Node Identifier that turns out to be
+rotated resends the content to the successor, if the application
+accepts the successor.<a href="#section-15-1.4.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
 </section>
 </div>
 <div id="transport">
-<section id="section-15">
+<section id="section-16">
       <h2 id="name-transport">
-<a href="#section-15" class="section-number selfRef">15. </a><a href="#name-transport" class="section-name selfRef">Transport</a>
+<a href="#section-16" class="section-number selfRef">16. </a><a href="#name-transport" class="section-name selfRef">Transport</a>
       </h2>
-<p id="section-15-1">Over a stream transport such as TCP, each PQSM message is preceded by
+<p id="section-16-1">Over a stream transport such as TCP, each PQSM message is preceded by
 its length as a <code>uint32</code>. Over a datagram transport such as UDP, each
 datagram carries exactly one PQSM message; a message that does not fit
-in one datagram <span class="bcp14">MUST</span> be sent over a stream transport.<a href="#section-15-1" class="pilcrow">¶</a></p>
-<p id="section-15-2">Implementations <span class="bcp14">MUST</span> accept messages with a <code>body_length</code> up to 65535
+in one datagram <span class="bcp14">MUST</span> be sent over a stream transport.<a href="#section-16-1" class="pilcrow">¶</a></p>
+<p id="section-16-2">A relay <span class="bcp14">MUST</span> reject a Fetch, a Retrieve Request or a Retrieve that it
+receives over a datagram transport that does not verify source
+addresses, such as UDP. Retrieval uses a stream transport
+(<a href="#retrieval" class="auto internal xref">Section 13.3</a>). A Fetch is 40 bytes, and its answer is a Bundle of 1334
+to 11197 bytes or Retirement messages of up to 43564 bytes, so a relay
+that answered Fetches from unverified addresses could be used to send
+amplified traffic to a third party (<a href="#security" class="auto internal xref">Section 17</a>). A Fetch, a Retrieve
+Request and a Retrieve are the only PQSM messages whose answer goes back
+to the address they came from; an answer to a Sealed Message
+(<a href="#exchanges" class="auto internal xref">Section 15</a>) is a Sealed Message sent through a relay of the sender.
+The other messages can therefore be sent in datagrams.<a href="#section-16-2" class="pilcrow">¶</a></p>
+<p id="section-16-3">PQSM messages are large: a Sealed Message is at least 1322 bytes for
+suite 0x01 and 6583 bytes for suite 0x02. A datagram that exceeds the
+path MTU depends on IP fragmentation, which is less reliable than a
+stream transport.<a href="#section-16-3" class="pilcrow">¶</a></p>
+<p id="section-16-4">A sender that uses more than one transport for the same recipient can
+have its messages arrive in another order than it sent them, and the
+message that arrives late is then rejected (<a href="#security" class="auto internal xref">Section 17</a>). A sender
+<span class="bcp14">SHOULD</span> use one transport for all its messages to a recipient; if some
+of these messages do not fit in a datagram, that transport is a stream
+transport.<a href="#section-16-4" class="pilcrow">¶</a></p>
+<p id="section-16-5">Implementations <span class="bcp14">MUST</span> accept messages with a <code>body_length</code> up to 65535
 bytes, and <span class="bcp14">MAY</span> accept larger ones. A node <span class="bcp14">SHOULD</span> split its one-time
 prekeys over several Publish messages so that each <code>body_length</code> is at
 most 65535. How relays discover each other and
-route messages is outside the scope of this document.<a href="#section-15-2" class="pilcrow">¶</a></p>
+route messages is outside the scope of this document.<a href="#section-16-5" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="security">
-<section id="section-16">
+<section id="section-17">
       <h2 id="name-security-considerations">
-<a href="#section-16" class="section-number selfRef">16. </a><a href="#name-security-considerations" class="section-name selfRef">Security Considerations</a>
+<a href="#section-17" class="section-number selfRef">17. </a><a href="#name-security-considerations" class="section-name selfRef">Security Considerations</a>
       </h2>
-<p id="section-16-1">The properties below assume that the HPKE construction of each suite is
+<p id="section-17-1">The properties below assume that the HPKE construction of each suite is
 IND-CCA2 secure, which <span>[<a href="#I-D.ietf-hpke-pq" class="cite xref">I-D.ietf-hpke-pq</a>]</span> argues holds as long as
 either the post-quantum or the traditional component of the KEM is
-secure; that the signature scheme is strongly unforgeable (for hybrid
-suites, as long as either component is); and that SHA-256 is collision
-resistant.<a href="#section-16-1" class="pilcrow">¶</a></p>
-<span class="break"></span><dl class="dlParallel" id="section-16-2">
-        <dt id="section-16-2.1">Confidentiality:</dt>
-        <dd style="margin-left: 1.5em" id="section-16-2.2">
-          <p id="section-16-2.2.1">The content of a Sealed Message can only be read with the private key
+secure; that the signature scheme is strongly unforgeable (for suite
+0x02, as long as either component is); and that SHA-256 is collision
+resistant.<a href="#section-17-1" class="pilcrow">¶</a></p>
+<span class="break"></span><dl class="dlParallel" id="section-17-2">
+        <dt id="section-17-2.1">Confidentiality:</dt>
+        <dd style="margin-left: 1.5em" id="section-17-2.2">
+          <p id="section-17-2.2.1">The content of a Sealed Message can only be read with the private key
 of the prekey it is encrypted to. Because the KEMs are hybrid, an
 attacker who records messages today and later obtains a quantum
-computer cannot decrypt them, as long as ML-KEM is secure.<a href="#section-16-2.2.1" class="pilcrow">¶</a></p>
+computer cannot decrypt them, as long as ML-KEM is secure.<a href="#section-17-2.2.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
-<dt id="section-16-2.3">Forward secrecy:</dt>
-        <dd style="margin-left: 1.5em" id="section-16-2.4">
-          <p id="section-16-2.4.1">Once the recipient has deleted the private key of a prekey, a message
+<dt id="section-17-2.3">Forward secrecy:</dt>
+        <dd style="margin-left: 1.5em" id="section-17-2.4">
+          <p id="section-17-2.4.1">Once the recipient has deleted the private key of a prekey, a message
 encrypted to it remains confidential even if all the recipient's
 other keys are later compromised. For one-time prekeys, this happens
-when the message is accepted; for signed prekeys, at the latest 30
-days after the prekey is replaced. Messages encrypted to a signed
-prekey therefore have weaker forward secrecy, and nodes <span class="bcp14">SHOULD</span>
-publish enough one-time prekeys to cover their expected traffic.<a href="#section-16-2.4.1" class="pilcrow">¶</a></p>
+when the message is accepted, or two days after the prekey expires
+if the message never arrives, at most 31 days after it was
+generated; for
+signed prekeys, at the latest 30 days after the prekey is replaced or
+expires. Messages encrypted to a
+signed prekey therefore have weaker forward secrecy, and nodes <span class="bcp14">SHOULD</span>
+publish enough one-time prekeys to cover their expected traffic.<a href="#section-17-2.4.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
-<dt id="section-16-2.5">Authentication:</dt>
-        <dd style="margin-left: 1.5em" id="section-16-2.6">
-          <p id="section-16-2.6.1">A node accepts an Inner Message with sender <code>S</code> only if it carries a
+<dt id="section-17-2.5">Authentication:</dt>
+        <dd style="margin-left: 1.5em" id="section-17-2.6">
+          <p id="section-17-2.6.1">A node accepts an Inner Message with sender <code>S</code> only if it carries a
 valid signature under the identity key whose hash is <code>S</code>. The
 signature covers the recipient's Node Identifier and the encapsulated
 key, which prevents its reuse in another Sealed Message. Prekeys are
-signed, so a relay cannot substitute its own prekey. With suites 0x02
-and 0x04, authentication also resists quantum-capable attackers, as
-long as ML-DSA is secure.<a href="#section-16-2.6.1" class="pilcrow">¶</a></p>
+signed, so a relay cannot substitute its own prekey. With suite
+0x02, authentication also resists quantum-capable attackers, as
+long as ML-DSA is secure.<a href="#section-17-2.6.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
-<dt id="section-16-2.7">Replay protection:</dt>
-        <dd style="margin-left: 1.5em" id="section-16-2.8">
-          <p id="section-16-2.8.1">A node accepts an Inner Message only if its signed <code>sequence</code> is
+<dt id="section-17-2.7">Replay protection:</dt>
+        <dd style="margin-left: 1.5em" id="section-17-2.8">
+          <p id="section-17-2.8.1">A node accepts an Inner Message only if its signed <code>sequence</code> is
 greater than that of every Inner Message previously accepted from the
-same sender. A replayed Sealed Message is therefore rejected, and a
+same sender by the same identity key; since the signature covers the
+<code>receiver</code>, a message cannot be replayed to another identity key. A
+replayed Sealed Message is therefore rejected, and a
 message to a one-time prekey cannot even be decrypted a second time.
 HPKE itself does not protect against replay (<span>[<a href="#I-D.ietf-hpke-hpke" class="cite xref">I-D.ietf-hpke-hpke</a>]</span>);
-PQSM uses a new HPKE context for every message.<a href="#section-16-2.8.1" class="pilcrow">¶</a></p>
+PQSM uses a new HPKE context for every message.<a href="#section-17-2.8.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
-<dt id="section-16-2.9">Sender privacy:</dt>
-        <dd style="margin-left: 1.5em" id="section-16-2.10">
-          <p id="section-16-2.10.1">Relays see the recipient, the prekey identifier, the size and the
+<dt id="section-17-2.9">Sender privacy:</dt>
+        <dd style="margin-left: 1.5em" id="section-17-2.10">
+          <p id="section-17-2.10.1">Relays see the recipient, the prekey identifier, the size and the
 timing of each Sealed Message, but not the sender, which is only
 inside the encryption. A relay can still link the node that fetched a
 one-time prekey to the Sealed Message that uses it, for example
 through network addresses; senders that need stronger anonymity
-<span class="bcp14">SHOULD</span> fetch Bundles and send messages through an anonymity network.<a href="#section-16-2.10.1" class="pilcrow">¶</a></p>
+<span class="bcp14">SHOULD</span> fetch Bundles and send messages through an anonymity network.<a href="#section-17-2.10.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+<dt id="section-17-2.11">Retirement:</dt>
+        <dd style="margin-left: 1.5em" id="section-17-2.12">
+          <p id="section-17-2.12.1">A node or relay records a Node Identifier as retired only after it has
+verified a Revocation or Rotation signed with the identity key of that
+Node Identifier. From then on, a node accepts from that Node
+Identifier no Sealed Message other than a Retirement Notice about it,
+which can only make it revoked, and no Bundle for it, and a relay
+hands out none of its prekeys, including prekeys that an attacker
+signs with the exposed key afterwards. A status never goes back, so
+replaying an old Bundle, Publish or Retirement message cannot make a
+retired identity active again.<a href="#section-17-2.12.1" class="pilcrow">¶</a></p>
 </dd>
       <dd class="break"></dd>
 </dl>
-<p id="section-16-3">The first message accepted from a peer is trusted on first use: PQSM
+<p id="section-17-3">The first message accepted from a peer is trusted on first use: PQSM
 binds a Node Identifier to an identity key, but not to any real-world
 identity. Applications that need such a binding <span class="bcp14">MUST</span> distribute Node
-Identifiers through an authenticated channel.<a href="#section-16-3" class="pilcrow">¶</a></p>
-<p id="section-16-4">PQSM does not provide post-compromise security: an attacker who obtains
-a node's identity private key can impersonate it until the node stops
-using that key, and an attacker who obtains its prekey private keys can
-decrypt the messages encrypted to them that the node has not yet
-received. Applications that need post-compromise security should use a
-session protocol with continuous key updates, such as MLS <span>[<a href="#RFC9420" class="cite xref">RFC9420</a>]</span>.<a href="#section-16-4" class="pilcrow">¶</a></p>
-<p id="section-16-5">A relay can drop, delay or reorder messages, and can withhold one-time
+Identifiers through an authenticated channel.<a href="#section-17-3" class="pilcrow">¶</a></p>
+<span class="break"></span><dl class="dlParallel" id="section-17-4">
+        <dt id="section-17-4.1">Recovery from compromise:</dt>
+        <dd style="margin-left: 1.5em" id="section-17-4.2">
+          <p id="section-17-4.2.1">PQSM has no continuous key update, so a compromise is not repaired by
+the next message, as it is in session protocols such as MLS
+<span>[<a href="#RFC9420" class="cite xref">RFC9420</a>]</span>. It is repaired when keys are replaced.<a href="#section-17-4.2.1" class="pilcrow">¶</a></p>
+<p id="section-17-4.2.2">An attacker who obtains prekey private keys can decrypt the messages
+encrypted to those prekeys, and no others. Prekeys that the node
+generates afterwards are not affected. If the identity private key
+was not exposed, confidentiality is therefore restored without any
+action, once the exposed prekeys have expired: until then, a sender
+can still be given an exposed prekey and encrypt to it.<a href="#section-17-4.2.2" class="pilcrow">¶</a></p>
+<p id="section-17-4.2.3">An attacker who obtains an identity private key can impersonate the
+node, and publish prekeys of its own for it, to each peer and relay
+until that party learns that the key is retired (<a href="#retirement" class="auto internal xref">Section 14</a>). A
+Rotation ends this: at every party that has accepted the Rotation, a
+copy of the retired key can no longer be used to send messages as the
+node or to publish prekeys for it. It can still be used to make the
+identity revoked. A node <span class="bcp14">SHOULD</span> therefore replace
+its identity key with a Rotation at least every 90 days, even when it
+has no sign that the key was exposed; this interval bounds the time
+during which a key that was copied without the node noticing remains
+useful. An attacker who uses a copy of the key to sign a Rotation of
+its own causes two Rotations that conflict to exist. Every relay that
+receives both, and every node that receives both and that the
+identity concerns (<a href="#processing-retirement" class="auto internal xref">Section 14.3</a>), records the identity
+as revoked, which reveals the compromise.<a href="#section-17-4.2.3" class="pilcrow">¶</a></p>
+<p id="section-17-4.2.4">This recovery is coarser than that of a session protocol: it happens
+at each Rotation and not at each message, it reaches only the parties
+that receive the Rotation, and it changes the Node Identifier.
+Applications that need recovery at each message should use a session
+protocol.<a href="#section-17-4.2.4" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+<dt id="section-17-4.3">Non-repudiation:</dt>
+        <dd style="margin-left: 1.5em" id="section-17-4.4">
+          <p id="section-17-4.4.1">A sender signs each Inner Message with its identity key. A recipient
+can show the Sealed Message, the decrypted Inner Message and the
+encapsulated key to a third party, who can then verify that the
+holder of the identity key sent that content to that recipient. PQSM
+messages are not deniable. Applications that need deniability should
+not use PQSM for those messages.<a href="#section-17-4.4.1" class="pilcrow">¶</a></p>
+</dd>
+      <dd class="break"></dd>
+</dl>
+<p id="section-17-5">Retirement is not global. PQSM cannot make sure that every node and
+relay learns that a key is retired: a relay can withhold a Retirement
+message, and a node that has not received it continues to accept
+messages signed with the key and to encrypt to prekeys signed with it.
+A node that retires a key <span class="bcp14">SHOULD</span> therefore send the Retirement message
+to every relay it uses, and to its peers directly. A node that learns
+that a peer's key is revoked cannot tell which of the messages it
+accepted earlier from that peer were sent by an attacker; this is for
+the application to assess.<a href="#section-17-5" class="pilcrow">¶</a></p>
+<p id="section-17-6">A Revocation proves only that its signer held the identity private key,
+or obtained a Revocation signed in advance. An attacker in this position
+can revoke the identity. This denies service to the node but exposes
+nothing, and a key that an attacker holds must not be used anyway.<a href="#section-17-6" class="pilcrow">¶</a></p>
+<p id="section-17-7">A Rotation is only as trustworthy as the key that signed it was at that
+time. An attacker who holds an identity private key can sign a Rotation
+to a successor of its own, and thereby take over what peers associate
+with the identity. Three rules limit this: a node does not sign a
+Rotation for a key that may be exposed, it deletes the private key
+after a Rotation, and two Rotations that conflict, or a later
+Revocation, make the identity revoked (<a href="#retirement-status" class="auto internal xref">Section 14.1</a>).
+Applications that bind Node Identifiers to real-world identities <span class="bcp14">SHOULD</span>
+confirm a successor through the same authenticated channel before they
+give it the trust of its predecessor.<a href="#section-17-7" class="pilcrow">¶</a></p>
+<p id="section-17-8">Every party records a Rotation on the signature of the retired key
+alone, so that all parties reach the same status from the same
+messages, whichever suites they support. Whether the named successor
+agreed is a separate check, which only a party that supports the suite
+of the successor can make (<a href="#rotation" class="auto internal xref">Section 8.10</a>). The holder of an identity key
+can thus name, as its successor, a Node Identifier whose holder did not
+agree; a node then reports the successor as not verified, and the
+application does not treat it as the successor
+(<a href="#processing-retirement" class="auto internal xref">Section 14.3</a>).<a href="#section-17-8" class="pilcrow">¶</a></p>
+<p id="section-17-9">A Rotation that is sent to relays links the retired Node Identifier and
+its successor for every party that fetches it. A node that does not
+want this link to be public can, as an exception to the
+recommendation above to send the Retirement message to every relay,
+send the Rotation only to its peers, in Retirement Notices, and let the
+prekeys of the retired identity expire at the relays, which takes at
+most 30 days.<a href="#section-17-9" class="pilcrow">¶</a></p>
+<p id="section-17-10">A relay can drop, delay or reorder messages, and can withhold one-time
 prekeys so that senders fall back to the signed prekey. It cannot make
 a node accept a modified or replayed message. A relay that hands out
-the same one-time prekey twice only causes the second message to be
-rejected, since the recipient deletes the private key after the first.<a href="#section-16-5" class="pilcrow">¶</a></p>
-<p id="section-16-6">Because sequence numbers must strictly increase, a message that a relay
+the same one-time prekey twice only causes one of the two messages to
+be rejected, since the recipient deletes the private key after
+accepting the other.<a href="#section-17-10" class="pilcrow">¶</a></p>
+<p id="section-17-11">Because sequence numbers must strictly increase, a message that a relay
 delays past a later message from the same sender is rejected at step
 10, and the sender is not informed. If it was encrypted to a one-time
 prekey, that private key is not deleted until the prekey expires.
 Applications that need reliable delivery <span class="bcp14">SHOULD</span> agree that recipients
 acknowledge every accepted Data message, and <span class="bcp14">SHOULD</span> resend
-unacknowledged content in a new message.<a href="#section-16-6" class="pilcrow">¶</a></p>
-<p id="section-16-7">A node never deletes peer records, so an attacker who creates many
+unacknowledged content in a new message.<a href="#section-17-11" class="pilcrow">¶</a></p>
+<p id="section-17-12">A node never deletes peer records, so an attacker who creates many
 identities can make it store many records. Implementations <span class="bcp14">SHOULD</span> limit
 the rate at which they create new peer records, and reject messages
 from unknown senders when the limit is exceeded (step 11 of
-<a href="#receiving" class="auto internal xref">Section 12</a>).<a href="#section-16-7" class="pilcrow">¶</a></p>
-<p id="section-16-8">Some implementations of the MLKEM768-X25519 KEM reject an encapsulated
+<a href="#receiving" class="auto internal xref">Section 12</a>). The retirement table does not add to this: a node
+records a status only for one of its own Node Identifiers, for a Node
+Identifier that it already deals with, or for the sender of a
+Retirement Notice, for which it creates a peer record under the same
+limit (<a href="#processing-retirement" class="auto internal xref">Section 14.3</a>).<a href="#section-17-12" class="pilcrow">¶</a></p>
+<p id="section-17-13">A relay does not answer a Fetch, a Retrieve Request or a Retrieve
+received from an unverified address (<a href="#transport" class="auto internal xref">Section 16</a>), so it cannot be
+used to reflect and amplify traffic towards the address of a third
+party.<a href="#section-17-13" class="pilcrow">¶</a></p>
+<p id="section-17-14">A relay list is authenticated: it reaches a peer in a Contact through
+an authenticated channel, or in a signed Relay List content. A relay
+cannot change it. A peer can give a relay list that names the address
+of a third party, and thereby make a node send its Fetches and Sealed
+Messages for that peer there; the traffic is limited to what the node
+sends to that peer, and Fetches use a stream transport or a datagram
+transport that verifies source addresses. A node <span class="bcp14">SHOULD</span> limit the rate
+at which it sends to the relays of one peer.<a href="#section-17-14" class="pilcrow">¶</a></p>
+<p id="section-17-15">Retrieval is authenticated by a signature of the identity key over a
+challenge of the relay and over the relay's address
+(<a href="#retrieval" class="auto internal xref">Section 13.3</a>), so no other party can retrieve, and thereby suppress,
+a node's messages, and a relay cannot reuse a node's Retrieve at
+another relay. A relay that does not hand out stored messages, or
+deletes them, only denies service, as any relay can. A relay learns
+when a node retrieves its messages, and from which network address.<a href="#section-17-15" class="pilcrow">¶</a></p>
+<p id="section-17-16">A relay accepts Publish messages, Retirement messages and Sealed
+Messages from any party, and any party can create identities. Relays
+<span class="bcp14">SHOULD</span> limit the storage and the rate they grant to each network source
+and to each Node Identifier. A relay that deletes Prekey Records or
+Sealed Messages under such a limit only reduces availability; it
+<span class="bcp14">SHOULD NOT</span> delete retirement statuses for this purpose
+(<a href="#relay-retirement" class="auto internal xref">Section 13.4</a>).<a href="#section-17-16" class="pilcrow">¶</a></p>
+<p id="section-17-17">Some implementations of the MLKEM768-X25519 KEM reject an encapsulated
 key whose X25519 component produces an all-zero shared secret, and
 others do not. Only a malicious sender can produce such a message; a
 receiver either rejects it at step 6 or processes it normally, and
-neither case affects the security of other messages.<a href="#section-16-8" class="pilcrow">¶</a></p>
-<p id="section-16-9">A recipient decrypts a Sealed Message before it can authenticate the
+neither case affects the security of other messages.<a href="#section-17-17" class="pilcrow">¶</a></p>
+<p id="section-17-18">A recipient decrypts a Sealed Message before it can authenticate the
 sender, so an attacker can make it perform one decapsulation and one
 decryption per message without knowing any key. A recipient never
 changes its state for a message that fails authentication: in
 particular, it does not delete a one-time prekey, so an attacker cannot
-exhaust one-time prekeys by sending forged messages.<a href="#section-16-9" class="pilcrow">¶</a></p>
-<p id="section-16-10">Nodes <span class="bcp14">SHOULD</span> store private keys in protected storage, such as a hardware
-security module, when available.<a href="#section-16-10" class="pilcrow">¶</a></p>
+exhaust one-time prekeys by sending forged messages.<a href="#section-17-18" class="pilcrow">¶</a></p>
+<p id="section-17-19">Nodes <span class="bcp14">SHOULD</span> store private keys in protected storage, such as a hardware
+security module, when available.<a href="#section-17-19" class="pilcrow">¶</a></p>
 </section>
 </div>
-<div id="iana-considerations">
-<section id="section-17">
+<div id="iana">
+<section id="section-18">
       <h2 id="name-iana-considerations">
-<a href="#section-17" class="section-number selfRef">17. </a><a href="#name-iana-considerations" class="section-name selfRef">IANA Considerations</a>
+<a href="#section-18" class="section-number selfRef">18. </a><a href="#name-iana-considerations" class="section-name selfRef">IANA Considerations</a>
       </h2>
-<p id="section-17-1">IANA is requested to create a new registry group "Post-Quantum Sealed
+<p id="section-18-1">IANA is requested to create a new registry group "Post-Quantum Sealed
 Messaging (PQSM)" with the following registries, all using the
-"Specification Required" policy <span>[<a href="#RFC8126" class="cite xref">RFC8126</a>]</span>.<a href="#section-17-1" class="pilcrow">¶</a></p>
-<span class="break"></span><dl class="dlParallel" id="section-17-2">
-        <dt id="section-17-2.1">PQSM Message Types:</dt>
-        <dd style="margin-left: 1.5em" id="section-17-2.2">
-          <p id="section-17-2.2.1">Initial contents in <a href="#type-table" class="auto internal xref">Table 3</a>. Values 0x00 and 0xFF are reserved.<a href="#section-17-2.2.1" class="pilcrow">¶</a></p>
+"Specification Required" policy <span>[<a href="#RFC8126" class="cite xref">RFC8126</a>]</span>.<a href="#section-18-1" class="pilcrow">¶</a></p>
+<span class="break"></span><dl class="dlParallel" id="section-18-2">
+        <dt id="section-18-2.1">PQSM Message Types:</dt>
+        <dd style="margin-left: 1.5em" id="section-18-2.2">
+          <p id="section-18-2.2.1">Initial contents in <a href="#type-table" class="auto internal xref">Table 3</a>. Values 0x00 and 0xFF are reserved.<a href="#section-18-2.2.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
-<dt id="section-17-2.3">PQSM Suites:</dt>
-        <dd style="margin-left: 1.5em" id="section-17-2.4">
-          <p id="section-17-2.4.1">Initial contents in <a href="#suite-table" class="auto internal xref">Table 1</a> and <a href="#size-table" class="auto internal xref">Table 2</a>. Value 0x00 is
-reserved.<a href="#section-17-2.4.1" class="pilcrow">¶</a></p>
+<dt id="section-18-2.3">PQSM Suites:</dt>
+        <dd style="margin-left: 1.5em" id="section-18-2.4">
+          <p id="section-18-2.4.1">Initial contents in <a href="#suite-table" class="auto internal xref">Table 1</a> and <a href="#size-table" class="auto internal xref">Table 2</a>. Value 0x00 is
+reserved. The sum <code>Nik + Nsig</code> of a suite <span class="bcp14">MUST NOT</span> exceed 16384
+(<a href="#rotation" class="auto internal xref">Section 8.10</a>). The specification of a new suite <span class="bcp14">MUST</span> define its
+<code>Sign</code> and <code>Verify</code> functions (<a href="#signatures" class="auto internal xref">Section 5</a>) and the check that a
+prekey public key is valid for its KEM (<a href="#prekey-records" class="auto internal xref">Section 7.1</a>).<a href="#section-18-2.4.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
-<dt id="section-17-2.5">PQSM Content Types:</dt>
-        <dd style="margin-left: 1.5em" id="section-17-2.6">
-          <p id="section-17-2.6.1">0x01 Data, 0x02 Acknowledgment, 0x03 Data Request. Value 0x00 is
-reserved.<a href="#section-17-2.6.1" class="pilcrow">¶</a></p>
+<dt id="section-18-2.5">PQSM Content Types:</dt>
+        <dd style="margin-left: 1.5em" id="section-18-2.6">
+          <p id="section-18-2.6.1">0x01 Data, 0x02 Acknowledgment, 0x03 Data Request, 0x04 Retirement
+Notice, 0x05 Relay List. Value 0x00 is reserved.<a href="#section-18-2.6.1" class="pilcrow">¶</a></p>
 </dd>
       <dd class="break"></dd>
 </dl>
 </section>
 </div>
 <div id="sec-combined-references">
-<section id="section-18">
+<section id="section-19">
       <h2 id="name-references">
-<a href="#section-18" class="section-number selfRef">18. </a><a href="#name-references" class="section-name selfRef">References</a>
+<a href="#section-19" class="section-number selfRef">19. </a><a href="#name-references" class="section-name selfRef">References</a>
       </h2>
 <div id="sec-normative-references">
-<section id="section-18.1">
+<section id="section-19.1">
         <h3 id="name-normative-references">
-<a href="#section-18.1" class="section-number selfRef">18.1. </a><a href="#name-normative-references" class="section-name selfRef">Normative References</a>
+<a href="#section-19.1" class="section-number selfRef">19.1. </a><a href="#name-normative-references" class="section-name selfRef">Normative References</a>
         </h3>
 <dl class="references">
 <dt id="FIPS180-4">[FIPS180-4]</dt>
@@ -2377,6 +3524,14 @@ reserved.<a href="#section-17-2.6.1" class="pilcrow">¶</a></p>
         <dd>
 <span class="refAuthor">Bradner, S.</span>, <span class="refTitle">"Key words for use in RFCs to Indicate Requirement Levels"</span>, <span class="seriesInfo">BCP 14</span>, <span class="seriesInfo">RFC 2119</span>, <span class="seriesInfo">DOI 10.17487/RFC2119</span>, <time datetime="1997-03" class="refDate">March 1997</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc2119">https://www.rfc-editor.org/rfc/rfc2119</a>&gt;</span>. </dd>
 <dd class="break"></dd>
+<dt id="RFC4648">[RFC4648]</dt>
+        <dd>
+<span class="refAuthor">Josefsson, S.</span>, <span class="refTitle">"The Base16, Base32, and Base64 Data Encodings"</span>, <span class="seriesInfo">RFC 4648</span>, <span class="seriesInfo">DOI 10.17487/RFC4648</span>, <time datetime="2006-10" class="refDate">October 2006</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc4648">https://www.rfc-editor.org/rfc/rfc4648</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC5952">[RFC5952]</dt>
+        <dd>
+<span class="refAuthor">Kawamura, S.</span> and <span class="refAuthor">M. Kawashima</span>, <span class="refTitle">"A Recommendation for IPv6 Address Text Representation"</span>, <span class="seriesInfo">RFC 5952</span>, <span class="seriesInfo">DOI 10.17487/RFC5952</span>, <time datetime="2010-08" class="refDate">August 2010</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc5952">https://www.rfc-editor.org/rfc/rfc5952</a>&gt;</span>. </dd>
+<dd class="break"></dd>
 <dt id="RFC8032">[RFC8032]</dt>
         <dd>
 <span class="refAuthor">Josefsson, S.</span> and <span class="refAuthor">I. Liusvaara</span>, <span class="refTitle">"Edwards-Curve Digital Signature Algorithm (EdDSA)"</span>, <span class="seriesInfo">RFC 8032</span>, <span class="seriesInfo">DOI 10.17487/RFC8032</span>, <time datetime="2017-01" class="refDate">January 2017</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc8032">https://www.rfc-editor.org/rfc/rfc8032</a>&gt;</span>. </dd>
@@ -2393,18 +3548,30 @@ reserved.<a href="#section-17-2.6.1" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="sec-informative-references">
-<section id="section-18.2">
+<section id="section-19.2">
         <h3 id="name-informative-references">
-<a href="#section-18.2" class="section-number selfRef">18.2. </a><a href="#name-informative-references" class="section-name selfRef">Informative References</a>
+<a href="#section-19.2" class="section-number selfRef">19.2. </a><a href="#name-informative-references" class="section-name selfRef">Informative References</a>
         </h3>
 <dl class="references">
+<dt id="DOUBLE-RATCHET">[DOUBLE-RATCHET]</dt>
+        <dd>
+<span class="refAuthor">Signal Messenger</span>, <span class="refTitle">"The Double Ratchet Algorithm"</span>, <time datetime="2016" class="refDate">2016</time>, <span>&lt;<a href="https://signal.org/docs/specifications/doubleratchet/">https://signal.org/docs/specifications/doubleratchet/</a>&gt;</span>. </dd>
+<dd class="break"></dd>
 <dt id="I-D.ietf-hpke-hpke">[I-D.ietf-hpke-hpke]</dt>
         <dd>
 <span class="refAuthor">Barnes, R.</span>, <span class="refAuthor">Bhargavan, K.</span>, <span class="refAuthor">Lipp, B.</span>, and <span class="refAuthor">C. A. Wood</span>, <span class="refTitle">"Hybrid Public Key Encryption"</span>, <span class="refContent">Work in Progress</span>, <span class="seriesInfo">Internet-Draft, draft-ietf-hpke-hpke-06</span>, <time datetime="2026-10-28" class="refDate">28 October 2026</time>, <span>&lt;<a href="https://datatracker.ietf.org/doc/html/draft-ietf-hpke-hpke-06">https://datatracker.ietf.org/doc/html/draft-ietf-hpke-hpke-06</a>&gt;</span>. </dd>
 <dd class="break"></dd>
+<dt id="I-D.ietf-openpgp-pqc">[I-D.ietf-openpgp-pqc]</dt>
+        <dd>
+<span class="refAuthor">Kousidis, S.</span>, <span class="refAuthor">Roth, J.</span>, <span class="refAuthor">Strenzke, F.</span>, and <span class="refAuthor">A. Wussler</span>, <span class="refTitle">"Post-Quantum Cryptography in OpenPGP"</span>, <span class="refContent">Work in Progress</span>, <span class="seriesInfo">Internet-Draft, draft-ietf-openpgp-pqc-17</span>, <time datetime="2026-01-13" class="refDate">13 January 2026</time>, <span>&lt;<a href="https://datatracker.ietf.org/doc/html/draft-ietf-openpgp-pqc-17">https://datatracker.ietf.org/doc/html/draft-ietf-openpgp-pqc-17</a>&gt;</span>. </dd>
+<dd class="break"></dd>
 <dt id="PQXDH">[PQXDH]</dt>
         <dd>
 <span class="refAuthor">Signal Messenger</span>, <span class="refTitle">"The PQXDH Key Agreement Protocol"</span>, <time datetime="2023" class="refDate">2023</time>, <span>&lt;<a href="https://signal.org/docs/specifications/pqxdh/">https://signal.org/docs/specifications/pqxdh/</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC7942">[RFC7942]</dt>
+        <dd>
+<span class="refAuthor">Sheffer, Y.</span> and <span class="refAuthor">A. Farrel</span>, <span class="refTitle">"Improving Awareness of Running Code: The Implementation Status Section"</span>, <span class="seriesInfo">BCP 205</span>, <span class="seriesInfo">RFC 7942</span>, <span class="seriesInfo">DOI 10.17487/RFC7942</span>, <time datetime="2016-07" class="refDate">July 2016</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc7942">https://www.rfc-editor.org/rfc/rfc7942</a>&gt;</span>. </dd>
 <dd class="break"></dd>
 <dt id="RFC8126">[RFC8126]</dt>
         <dd>
@@ -2413,6 +3580,10 @@ reserved.<a href="#section-17-2.6.1" class="pilcrow">¶</a></p>
 <dt id="RFC9420">[RFC9420]</dt>
         <dd>
 <span class="refAuthor">Barnes, R.</span>, <span class="refAuthor">Beurdouche, B.</span>, <span class="refAuthor">Robert, R.</span>, <span class="refAuthor">Millican, J.</span>, <span class="refAuthor">Omara, E.</span>, and <span class="refAuthor">K. Cohn-Gordon</span>, <span class="refTitle">"The Messaging Layer Security (MLS) Protocol"</span>, <span class="seriesInfo">RFC 9420</span>, <span class="seriesInfo">DOI 10.17487/RFC9420</span>, <time datetime="2023-07" class="refDate">July 2023</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc9420">https://www.rfc-editor.org/rfc/rfc9420</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC9580">[RFC9580]</dt>
+        <dd>
+<span class="refAuthor">Wouters, P., Ed.</span>, <span class="refAuthor">Huigens, D.</span>, <span class="refAuthor">Winter, J.</span>, and <span class="refAuthor">Y. Niibe</span>, <span class="refTitle">"OpenPGP"</span>, <span class="seriesInfo">RFC 9580</span>, <span class="seriesInfo">DOI 10.17487/RFC9580</span>, <time datetime="2024-07" class="refDate">July 2024</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc9580">https://www.rfc-editor.org/rfc/rfc9580</a>&gt;</span>. </dd>
 <dd class="break"></dd>
 <dt id="RFC10073">[RFC10073]</dt>
       <dd>
@@ -2423,13 +3594,43 @@ reserved.<a href="#section-17-2.6.1" class="pilcrow">¶</a></p>
 </div>
 </section>
 </div>
-<div id="acknowledgments">
+<div id="implementation-status">
 <section id="appendix-A">
-      <h2 id="name-acknowledgments">
-<a href="#name-acknowledgments" class="section-name selfRef">Acknowledgments</a>
+      <h2 id="name-implementation-status">
+<a href="#appendix-A" class="section-number selfRef">Appendix A. </a><a href="#name-implementation-status" class="section-name selfRef">Implementation Status</a>
       </h2>
-<p id="appendix-A-1">The author thanks the members of the Crypto Forum Research Group for
-their feedback.<a href="#appendix-A-1" class="pilcrow">¶</a></p>
+<p id="appendix-A-1">This section is to be removed before publishing as an RFC.<a href="#appendix-A-1" class="pilcrow">¶</a></p>
+<p id="appendix-A-2">This section records the status of known implementations of the
+protocol defined by this specification at the time of posting of this
+Internet-Draft, as described in <span>[<a href="#RFC7942" class="cite xref">RFC7942</a>]</span>.<a href="#appendix-A-2" class="pilcrow">¶</a></p>
+<p id="appendix-A-3">The repository of this document contains:<a href="#appendix-A-3" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="appendix-A-4.1">
+          <p id="appendix-A-4.1.1">A proof-of-concept implementation in C++, which uses BoringSSL for
+all cryptographic operations. It implements both suites, nodes and
+relays, every message of this document, the stream and datagram
+transports over TCP and UDP, relay lists, Contacts and retrieval. It
+includes a node daemon and a relay daemon, keeps their state on disk
+encrypted, runs the timed rules of this document (prekey
+replacement and deletion, Rotation, retirement deadlines), and is
+tested end to end, under sanitizers and by fuzzing. It also produces
+test vectors for both suites. It has not had an independent security
+audit.<a href="#appendix-A-4.1.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="appendix-A-4.2">
+          <p id="appendix-A-4.2.1">A model of this document in the Lean 4 proof assistant, with
+machine-checked proofs of properties of the message formats and of
+the processing rules: unique parsing, rejection without change of
+state, replay protection, single use of one-time prekeys, prekey
+deletion deadlines, the retirement rules (including that parties
+that process the same Retirement messages reach the same status),
+the rules for a node's own identity keys, relay behaviour, relay
+lists, authenticated retrieval with deletion only after
+acknowledgement, end-to-end delivery through a relay, and the
+transport rules. The cryptographic algorithms are abstract in this
+model, which therefore says nothing about their security.<a href="#appendix-A-4.2.1" class="pilcrow">¶</a></p>
+</li>
+      </ul>
 </section>
 </div>
 <div id="authors-addresses">
