@@ -73,13 +73,10 @@ jobs:
     - name: "QEMU"
       if: ${{ matrix.qemu }}
       uses: docker/setup-qemu-action@v4
-    - name: "Build and test"
-      run: poc/ci/build-linux-static.sh ${{ matrix.platform }} build/static
-    - name: "Package"
-      run: |
-        sudo chown -R "$(id -u)" poc/build
-        poc/ci/package.sh pqsm-linux-${{ matrix.arch }} poc/build/static/pqsm dist
-        tar -C dist -czf pqsm-linux-${{ matrix.arch }}.tar.gz pqsm-linux-${{ matrix.arch }}
+    - name: "Build, test and package"
+      run: poc/ci/build-linux-static.sh ${{ matrix.platform }} build/static pqsm-linux-${{ matrix.arch }}
+    - name: "Archive"
+      run: tar -C dist -czf pqsm-linux-${{ matrix.arch }}.tar.gz pqsm-linux-${{ matrix.arch }}
     - uses: actions/upload-artifact@v7
       with:
         name: pqsm-linux-${{ matrix.arch }}
