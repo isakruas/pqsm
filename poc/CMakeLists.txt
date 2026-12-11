@@ -22,7 +22,10 @@ endif()
 add_library(boringssl_crypto STATIC IMPORTED)
 set_target_properties(boringssl_crypto PROPERTIES
   IMPORTED_LOCATION "${BORINGSSL_ROOT}/lib/libcrypto.a"
-  INTERFACE_INCLUDE_DIRECTORIES "${BORINGSSL_ROOT}/include")
+  INTERFACE_INCLUDE_DIRECTORIES "${BORINGSSL_ROOT}/include"
+  # -I, not -isystem: BoringSSL's headers come before any other OpenSSL
+  # headers of the system (Homebrew's in /usr/local/include, CPATH).
+  SYSTEM FALSE)
 find_package(Threads REQUIRED)
 
 # The operating system layer (include/pqsm/os.hpp).

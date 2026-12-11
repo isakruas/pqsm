@@ -417,7 +417,10 @@ void RelayFileStore::load(Relay& relay) {
     storage::removeStaleTemps(d);
     const std::vector<std::string> files = storage::listDir(d);
     if (files.empty()) {
-      ::rmdir(d.c_str());
+      try {
+        os::removeDir(d);  // an empty leftover; failing to remove it is harmless
+      } catch (const os::Error&) {
+      }
       continue;
     }
     for (const std::string& f : files) {

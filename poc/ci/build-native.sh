@@ -13,6 +13,8 @@
 #   CTEST_ARGS       more ctest arguments
 # The programs end up in WORK_DIR/pqsm/.
 set -eu
+# Only BoringSSL's headers and library: nothing from the environment.
+unset CPATH C_INCLUDE_PATH CPLUS_INCLUDE_PATH OBJC_INCLUDE_PATH LIBRARY_PATH
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 WORK=$1
 COMMIT=$(cat "$HERE/BORINGSSL_COMMIT")
