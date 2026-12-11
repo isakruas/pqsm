@@ -14,6 +14,10 @@ if [ -z "${BORINGSSL_ROOT:-}" ]; then
 fi
 
 cd "$HERE"
+# Symbolized reports of the sanitizers and of libFuzzer.
+for s in $(command -v llvm-symbolizer) /usr/lib/llvm-*/bin/llvm-symbolizer; do
+  [ -x "$s" ] && { export ASAN_SYMBOLIZER_PATH="$s"; break; }
+done
 echo "BoringSSL commit: $(cat "$BORINGSSL_ROOT/COMMIT")"
 for CXX in g++ clang++; do
   echo "=== $CXX: build (-Wall -Wextra -Wpedantic -Werror) and test ==="

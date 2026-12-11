@@ -3,7 +3,7 @@
 FROM debian:trixie
 
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-        ca-certificates git cmake ninja-build clang lld libclang-rt-dev g++ golang-go perl python3 \
+        ca-certificates git cmake ninja-build clang lld llvm libclang-rt-dev g++ golang-go perl python3 \
     && rm -rf /var/lib/apt/lists/*
 
 # Fetch exactly the pinned commit (no branch tip): the one in BORINGSSL_COMMIT.

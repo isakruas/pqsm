@@ -111,7 +111,7 @@ foreach(t test_kat test_wire test_node test_retirement test_security test_transp
           test_storage test_persistence test_timers test_limits test_retrieval test_agent test_config)
   add_executable(${t} tests/${t}.cpp)
   target_include_directories(${t} PRIVATE tests)
-  target_link_libraries(${t} PRIVATE pqsm pqsm_vectors)
+  target_link_libraries(${t} PRIVATE pqsm_vectors)  # (which brings pqsm)
   pqsm_target(${t})
   add_test(NAME ${t} COMMAND ${t})
 endforeach()

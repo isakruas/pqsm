@@ -9,6 +9,7 @@
 # Environment:
 #   CC, CXX          compilers (default: the system's)
 #   CMAKE_ARGS       more CMake arguments for both builds (e.g. a cross toolchain)
+#   PQSM_CMAKE_ARGS  more CMake arguments for this directory only (e.g. -DPQSM_STATIC=ON)
 #   SKIP_TESTS=1     build only
 #   CTEST_ARGS       more ctest arguments
 # The programs end up in WORK_DIR/pqsm/.
@@ -44,7 +45,7 @@ cp "$WORK/boringssl-build/libcrypto.a" "$WORK/boringssl/lib/"
 echo "=== PQSM (-Wall -Wextra -Wpedantic -Werror) ==="
 # shellcheck disable=SC2086
 cmake -S "$(npath "$HERE")" -B "$(npath "$WORK/pqsm")" -G Ninja -DCMAKE_BUILD_TYPE=Release \
-  -DBORINGSSL_ROOT="$(npath "$WORK/boringssl")" -DBORINGSSL_SRC="$(npath "$SRC")" ${CMAKE_ARGS:-} > /dev/null
+  -DBORINGSSL_ROOT="$(npath "$WORK/boringssl")" -DBORINGSSL_SRC="$(npath "$SRC")" ${CMAKE_ARGS:-} ${PQSM_CMAKE_ARGS:-} > /dev/null
 ninja -C "$WORK/pqsm"
 if [ "${SKIP_TESTS:-}" != 1 ]; then
   echo "=== tests ==="

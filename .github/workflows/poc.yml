@@ -73,6 +73,8 @@ jobs:
     - name: "QEMU"
       if: ${{ matrix.qemu }}
       uses: docker/setup-qemu-action@v4
+      with:
+        cache-image: false
     - name: "Build, test and package"
       run: poc/ci/build-linux-static.sh ${{ matrix.platform }} build/static pqsm-linux-${{ matrix.arch }}
     - name: "Archive"

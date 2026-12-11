@@ -15,6 +15,6 @@ exec docker run --rm --platform "$PLATFORM" -v "$HERE/..":/repo -w /repo/poc -e 
   set -e
   apk add -q build-base cmake samurai git linux-headers coreutils grep tar
   echo \"machine: \$(uname -m)\"
-  CMAKE_ARGS=-DPQSM_STATIC=ON ci/build-native.sh '$WORK'
+  PQSM_CMAKE_ARGS=-DPQSM_STATIC=ON ci/build-native.sh '$WORK'
   if [ -n '$NAME' ]; then ci/package.sh '$NAME' '$WORK/pqsm' /repo/dist; fi
 "
