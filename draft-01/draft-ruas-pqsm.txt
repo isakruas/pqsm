@@ -2,14 +2,14 @@
 
 
 
-Crypto Forum                                                     I. Ruas
+Network Working Group                                            I. Ruas
 Internet-Draft                                                   Nrolabs
-Intended status: Informational                          10 December 2026
-Expires: 13 June 2027
+Intended status: Informational                          11 December 2026
+Expires: 14 June 2027
 
 
                   PQSM: Post-Quantum Sealed Messaging
-                      draft-ruas-cfrg-pqsm-latest
+                         draft-ruas-pqsm-latest
 
 Abstract
 
@@ -31,14 +31,9 @@ About This Document
    This note is to be removed before publishing as an RFC.
 
    The latest revision of this draft can be found at
-   https://isakruas.github.io/pqsm/draft-ruas-cfrg-pqsm.html.  Status
+   https://isakruas.github.io/pqsm/draft-ruas-pqsm.html.  Status
    information for this document may be found at
-   https://datatracker.ietf.org/doc/draft-ruas-cfrg-pqsm/.
-
-   Discussion of this document takes place on the Crypto Forum Research
-   Group mailing list (mailto:cfrg@ietf.org), which is archived at
-   https://mailarchive.ietf.org/arch/browse/cfrg.  Subscribe at
-   https://www.ietf.org/mailman/listinfo/cfrg/.
+   https://datatracker.ietf.org/doc/draft-ruas-pqsm/.
 
    Source for this draft and an issue tracker can be found at
    https://github.com/isakruas/pqsm.
@@ -58,7 +53,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 13 June 2027.
+   This Internet-Draft will expire on 14 June 2027.
 
 Copyright Notice
 
@@ -125,8 +120,8 @@ Table of Contents
    online at the same time, through relays operated by third parties.
    Such systems need confidentiality and authentication that do not
    depend on the relays, and they increasingly need protection against
-   attackers who record traffic today in order to decrypt it with a
-   quantum computer later.
+   attackers who record traffic today to decrypt it with a quantum
+   computer later.
 
    PQSM addresses this setting with self-contained messages: no session
    is established, and each message can be decrypted and authenticated
@@ -141,8 +136,9 @@ Table of Contents
       forward secrecy per message without requiring the recipient to be
       online.
 
-   *  Sealed sender: the sender's identity and signature are inside the
-      encrypted part, so relays only learn the recipient.
+   *  Sealed sender, as in [SEALED-SENDER]: the sender's identity and
+      signature are inside the encrypted part, so relays only learn the
+      recipient.
 
    *  Ed25519 [RFC8032] signatures, optionally combined with ML-DSA
       [FIPS204] for post-quantum authentication.
@@ -939,12 +935,11 @@ Table of Contents
         (Section 9).  If decryption fails, reject.
 
    7.   If the plaintext is shorter than 45 + Nik + Nsig bytes, reject.
-        (After step 3 this cannot occur with the AEAD of this document;
-        the check is kept for robustness.)  Parse the Inner Message.  If
-        content_type is not 0x01, 0x02, 0x03, 0x04 or 0x05, if the
-        plaintext length is not 45 + Nik + content_length + Nsig, or if
-        content_length does not meet the constraint of content_type,
-        reject.
+        (After step 3 this cannot occur with the AEAD of this document.)
+        Parse the Inner Message.  If content_type is not 0x01, 0x02,
+        0x03, 0x04 or 0x05, if the plaintext length is not 45 + Nik +
+        content_length + Nsig, or if content_length does not meet the
+        constraint of content_type, reject.
 
    8.   If sender is not SHA256("PQSM-v1-node-id" || 0x00 ||
         uint8(suite) || sender_ik), or sender is ZERO_ID or equal to
@@ -1574,9 +1569,7 @@ Table of Contents
    Implementations MUST accept messages with a body_length up to 65535
    bytes, and MAY accept larger ones.  A node SHOULD split its one-time
    prekeys over several Publish messages so that each body_length is at
-   most 65535.  Relays do not exchange messages with each other: a
-   sender reaches the relays of a recipient through the relay list of
-   that recipient (Section 13.1).
+   most 65535.
 
 17.  Security Considerations
 
@@ -1925,6 +1918,10 @@ Table of Contents
               Algorithm (ML-DSA) for Use in X.509 Public Key
               Infrastructure", RFC 10073, DOI 10.17487/RFC10073,
               November 2026, <https://www.rfc-editor.org/rfc/rfc10073>.
+
+   [SEALED-SENDER]
+              Signal Messenger, "Technology preview: Sealed sender for
+              Signal", 2018, <https://signal.org/blog/sealed-sender/>.
 
 Appendix A.  Implementation Status
 
