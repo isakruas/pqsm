@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // Timers with an injected clock: the library exposes the next deadline and
 // a tick (Node, Agent, Relay); prekey expiry, the signed prekey replaced
 // every 7 days, the scheduled Rotation every 90 days with the successor's

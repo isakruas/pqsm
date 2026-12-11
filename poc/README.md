@@ -30,14 +30,16 @@ Contents: [Build and install](#build-and-install) ·
 [Command reference](#command-reference) · [What the node does](#what-the-node-does) ·
 [On-disk format](#on-disk-format) ·
 [Security notes](#security-notes) · [Conformance](#conformance-musts-and-shoulds) ·
-[Library and tests](#library-and-tests) · [Test vectors](#test-vectors)
+[Library and tests](#library-and-tests) · [Test vectors](#test-vectors) ·
+[License](#license)
 
 ## Build and install
 
 ### Downloading the programs
 
 Every release (a tag `v*`) has archives of `pqsm-node` and `pqsm-relay`
-with the example configurations, built and tested by the workflow
+with the example configurations and the license files (`LICENSE`,
+`NOTICE`, `licenses/BoringSSL-LICENSE`), built and tested by the workflow
 `.github/workflows/poc.yml`, and a `SHA256SUMS` file:
 
 | System | Archives | Notes |
@@ -211,7 +213,7 @@ The file is `-c FILE`, else `$PQSM_RELAY_CONFIG`, else
 | `max_message_size` | 1M | Largest frame accepted on a stream (65543 to 1G). |
 | `max_connections` | 1024 | Simultaneous TCP connections. |
 | `max_output_buffer` | 64M | A connection whose unsent output exceeds this is closed. |
-| `idle_timeout` | 3600 | A connection without input for this long is closed. |
+| `idle_timeout` | 3600 | A connection without input for this long is closed (TCP keepalive probes are not input; a dead connection is closed sooner by the keepalive, see "Transport"). |
 | `mail_max_age` | 0 | Stored Sealed Messages are kept until retrieved; with a value, those older than this that nobody retrieved are deleted (a relay MAY do so under its storage limits). |
 | `limit.source_messages_per_minute` | 6000 | Messages per minute from one network source. |
 | `limit.source_bytes_per_minute` | 256M | Bytes per minute from one network source. |
@@ -352,6 +354,17 @@ as long as every message to that recipient fits, and switches to the
 stream for good at the first message that does not. Fetches, Publish
 messages and retrieval always use the stream; the relay rejects a Fetch,
 Retrieve Request or Retrieve received over UDP.
+
+Every TCP connection of the node and of the relay uses TCP keepalive: a
+probe after 60 seconds without traffic, then every 15 seconds; four
+unanswered probes fail the connection. A retrieval connection only
+receives, so without the probes a connection that died silently (a NAT,
+firewall or load balancer that dropped it as idle, a peer that lost
+power) would look open until `retrieval_interval`, and the messages the
+relay pushed on it would wait for the next retrieval. With them the node
+notices within about two minutes and retrieves again on a new
+connection, and the probes keep such middleboxes from dropping an idle
+connection (an AWS Network Load Balancer drops one after 350 seconds).
 
 ### Retiring own keys
 
@@ -715,3 +728,26 @@ Determinism:
 * Prekeys: HPKE `DeriveKeyPair(ikm)`. Encapsulation:
   `EVP_HPKE_CTX_setup_sender_with_seed_for_testing` with a 64-byte `ikmE`.
 * The clock is fixed at 1798761600 (2027-01-01).
+
+## License
+
+Copyright (C) 2026 Isak Ruas.
+
+This implementation is licensed under the GNU Affero General Public
+License, version 3 only (`AGPL-3.0-only`, the file `LICENSE`). Whoever
+distributes the programs, modified or not, must pass on the source under
+the same license; whoever runs a modified `pqsm-node` or `pqsm-relay`
+that users interact with over a network must offer those users its
+source (section 13).
+
+Isak Ruas, the sole copyright holder, also offers commercial licenses
+for uses that cannot meet these conditions (a closed product, a modified
+relay or node run as a service without publishing its source). See
+`NOTICE`.
+
+Contributions to `poc/` are accepted under the Contributor License
+Agreement in `CLA.md`. BoringSSL, linked into the programs, is licensed
+under the Apache License 2.0 (`NOTICE`).
+
+The specification and the formal models elsewhere in this repository are
+Contributions to the IETF under its own terms (`../CONTRIBUTING.md`).

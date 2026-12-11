@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // Writes the deterministic test vectors (JSON) to the given path or stdout.
 //   pqsm_gen_vectors [out.json]
 //   pqsm_gen_vectors --corpus <dir>   (seed corpus for the fuzzer)

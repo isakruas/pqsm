@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // Durable state (README "On-disk format"): sealed containers, atomic
 // commits, crash between write and rename, wrong passphrase, corrupted,
 // downgraded and rolled back files, permissions, the lock, and the relay's

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // State at rest (implementation-specific, not part of the specification).
 //
 // * Files: private directories (0700, owned by the user) and files (0600;

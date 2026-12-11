@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // Configuration files: strict syntax and values.
 #include <cstdlib>
 #include <fstream>

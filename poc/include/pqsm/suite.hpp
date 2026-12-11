@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // PQSM cipher suites ("Cipher Suites" section of the specification).
 #pragma once
 

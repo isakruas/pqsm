@@ -184,5 +184,5 @@ jobs:
         cd artifacts
         sha256sum pqsm-* > SHA256SUMS
         gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "PQSM $TAG" \
-          --notes "Programs pqsm-node and pqsm-relay built from ${GITHUB_SHA} (BoringSSL $BSSL). Linux programs are static and run on any distribution. Check the files against SHA256SUMS." \
+          --notes "Programs pqsm-node and pqsm-relay built from ${GITHUB_SHA} (BoringSSL $BSSL). Linux programs are static and run on any distribution. Check the files against SHA256SUMS. Licensed under the GNU AGPL version 3 only (LICENSE, NOTICE in each archive); the source is this tag." \
           pqsm-* SHA256SUMS

@@ -1,2 +1,4 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // Embeds pqsm.manifest in every Windows program.
 1 24 "pqsm.manifest"

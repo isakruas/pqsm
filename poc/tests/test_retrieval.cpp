@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // Relay addresses, relay lists and Contacts (codecs, validity, text form);
 // the relay table of a node (Contacts, Relay List contents, inheritance by
 // a verified successor); the relay's rules for storing Sealed Messages;

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // Security properties: replay, single use of one-time prekeys (also with a
 // malicious relay), forged messages do not consume prekeys, envelope
 // swapping, exhaustive single-byte corruption, cross-suite signature stripping.

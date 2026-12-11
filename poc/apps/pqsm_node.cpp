@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // pqsm-node: the PQSM node daemon and its command line (README "pqsm-node").
 //
 //   pqsm-node [-c CONFIG] init [--kdf-log2n N]

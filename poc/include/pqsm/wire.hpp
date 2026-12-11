@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // PQSM message structures and their encodings ("Message Format", "Prekeys").
 // Every decoder enforces every length rule of the specification and throws
 // DecodeError on violation; decoders never accept trailing bytes.

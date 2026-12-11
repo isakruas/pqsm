@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // Node::exportState / Node::importState: the versioned, canonical encoding of
 // "Node State" (README "On-disk format"). Import is strict: every count is
 // bounded by the remaining input, every map is in strictly increasing order,

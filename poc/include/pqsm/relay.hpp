@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // A PQSM relay ("Relay Behavior", "Retrieving Stored Messages", "Retirement
 // Messages at a Relay"). Untrusted by design; it stores Prekey Records,
 // answers Fetch with Bundles, stores Sealed Messages for the Node Identifier

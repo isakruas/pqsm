@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-FileCopyrightText: 2026 Isak Ruas
+# SPDX-License-Identifier: AGPL-3.0-only
 # End-to-end tests with real daemons as processes (pqsm-relay, pqsm-node).
 #   e2e.sh SCENARIO BIN_DIR
 # Scenarios: tcp udp restart rotation revocation exposure relays limit

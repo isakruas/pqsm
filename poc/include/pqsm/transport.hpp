@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // "Transport": stream framing and datagrams. Over a stream transport such as
 // TCP each PQSM message is preceded by its length as a uint32; over a
 // datagram transport such as UDP each datagram carries exactly one message,

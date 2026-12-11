@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // The policy engine (Agent): Data and Acknowledgments, resending, datagram
 // and stream transport per recipient, following verified successors,
 // Revocation and Rotation distribution, the exposure response, Data

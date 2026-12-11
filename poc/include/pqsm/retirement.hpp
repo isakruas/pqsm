@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // Retirement status of a Node Identifier ("Retirement Status"), shared by
 // nodes and relays.
 #pragma once

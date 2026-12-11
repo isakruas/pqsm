@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // Restart at every operation boundary: the node state (peer records and
 // last_sequence, retirement table, own Node Identifiers, Retirement
 // messages sent and accepted, outstanding Fetches and held Bundles, used

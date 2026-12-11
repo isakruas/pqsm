@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // Relay limits (Security Considerations: "Relays SHOULD limit the storage
 // and the rate they grant to each network source and to each Node
 // Identifier"), one test per limit, and the configurable peer-record

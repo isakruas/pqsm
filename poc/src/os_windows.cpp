@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // The operating system layer on Windows (10 version 1803 or later, for
 // AF_UNIX sockets). See pqsm/os.hpp.
 //
@@ -285,6 +287,48 @@ void setReuseAddress(Socket s) { setIntOption(s, SOL_SOCKET, SO_EXCLUSIVEADDRUSE
 
 bool setIntOption(Socket s, int level, int name, int value) {
   return ::setsockopt(s, level, name, reinterpret_cast<const char*>(&value), sizeof value) == 0;
+}
+
+namespace {
+// IPPROTO_TCP options of Windows 10 1709 and later (values of ws2ipdef.h).
+#if defined(TCP_KEEPIDLE)
+constexpr int kKeepIdle = TCP_KEEPIDLE;
+#else
+constexpr int kKeepIdle = 3;
+#endif
+#if defined(TCP_KEEPINTVL)
+constexpr int kKeepIntvl = TCP_KEEPINTVL;
+#else
+constexpr int kKeepIntvl = 17;
+#endif
+#if defined(TCP_KEEPCNT)
+constexpr int kKeepCnt = TCP_KEEPCNT;
+#else
+constexpr int kKeepCnt = 16;
+#endif
+std::optional<int> intOption(Socket s, int level, int name) {
+  DWORD v = 0;  // SO_KEEPALIVE reads as a BOOL, the TCP options as a DWORD
+  int len = sizeof v;
+  if (::getsockopt(s, level, name, reinterpret_cast<char*>(&v), &len) != 0) return std::nullopt;
+  return static_cast<int>(v);
+}
+}  // namespace
+
+bool setKeepAlive(Socket s, const KeepAlive& k) {
+  bool ok = setIntOption(s, SOL_SOCKET, SO_KEEPALIVE, 1);
+  ok = setIntOption(s, IPPROTO_TCP, kKeepIdle, k.idle_s) && ok;
+  ok = setIntOption(s, IPPROTO_TCP, kKeepIntvl, k.interval_s) && ok;
+  ok = setIntOption(s, IPPROTO_TCP, kKeepCnt, k.count) && ok;
+  return ok;
+}
+
+std::optional<KeepAlive> keepAliveOf(Socket s) {
+  const auto on = intOption(s, SOL_SOCKET, SO_KEEPALIVE);
+  const auto idle = intOption(s, IPPROTO_TCP, kKeepIdle);
+  const auto intvl = intOption(s, IPPROTO_TCP, kKeepIntvl);
+  const auto cnt = intOption(s, IPPROTO_TCP, kKeepCnt);
+  if (!on || !*on || !idle || !intvl || !cnt) return std::nullopt;
+  return KeepAlive{*idle, *intvl, *cnt};
 }
 
 namespace {

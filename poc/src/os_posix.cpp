@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // The operating system layer on POSIX systems (Linux, macOS). See pqsm/os.hpp.
 // Linux-only calls (accept4, pipe2, SOCK_CLOEXEC, MSG_NOSIGNAL, SO_PEERCRED)
 // are used on Linux; elsewhere the portable equivalents. Building with
@@ -7,6 +9,7 @@
 #include <arpa/inet.h>
 #include <dirent.h>
 #include <fcntl.h>
+#include <netinet/tcp.h>
 #include <poll.h>
 #include <signal.h>
 #include <sys/file.h>
@@ -113,6 +116,38 @@ void setReuseAddress(Socket s) { setIntOption(s, SOL_SOCKET, SO_REUSEADDR, 1); }
 
 bool setIntOption(Socket s, int level, int name, int value) {
   return ::setsockopt(s, level, name, &value, sizeof value) == 0;
+}
+
+namespace {
+// The idle time before the first probe: TCP_KEEPIDLE (Linux, BSDs), TCP_KEEPALIVE (macOS).
+#if defined(TCP_KEEPIDLE)
+constexpr int kKeepIdle = TCP_KEEPIDLE;
+#else
+constexpr int kKeepIdle = TCP_KEEPALIVE;
+#endif
+std::optional<int> intOption(Socket s, int level, int name) {
+  int v = 0;
+  socklen_t len = sizeof v;
+  if (::getsockopt(s, level, name, &v, &len) != 0) return std::nullopt;
+  return v;
+}
+}  // namespace
+
+bool setKeepAlive(Socket s, const KeepAlive& k) {
+  bool ok = setIntOption(s, SOL_SOCKET, SO_KEEPALIVE, 1);
+  ok = setIntOption(s, IPPROTO_TCP, kKeepIdle, k.idle_s) && ok;
+  ok = setIntOption(s, IPPROTO_TCP, TCP_KEEPINTVL, k.interval_s) && ok;
+  ok = setIntOption(s, IPPROTO_TCP, TCP_KEEPCNT, k.count) && ok;
+  return ok;
+}
+
+std::optional<KeepAlive> keepAliveOf(Socket s) {
+  const auto on = intOption(s, SOL_SOCKET, SO_KEEPALIVE);
+  const auto idle = intOption(s, IPPROTO_TCP, kKeepIdle);
+  const auto intvl = intOption(s, IPPROTO_TCP, TCP_KEEPINTVL);
+  const auto cnt = intOption(s, IPPROTO_TCP, TCP_KEEPCNT);
+  if (!on || !*on || !idle || !intvl || !cnt) return std::nullopt;
+  return KeepAlive{*idle, *intvl, *cnt};
 }
 
 std::ptrdiff_t sendSome(Socket s, const void* p, std::size_t n) { return ::send(s, p, n, kSendFlags); }

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // In-process demo: two nodes and a relay exchange Data, Acknowledgment and
 // Data Request messages over both prekey kinds, for every implemented suite.
 // Then one node replaces its identity key with a Rotation to a second key of

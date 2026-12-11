@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 #include "det_sign.hpp"
 
 #include <openssl/mldsa.h>

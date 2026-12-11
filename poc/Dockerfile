@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Isak Ruas
+# SPDX-License-Identifier: AGPL-3.0-only
 # Build environment for the PQSM implementation.
 # BoringSSL is pinned to a specific commit of its main branch.
 FROM debian:trixie

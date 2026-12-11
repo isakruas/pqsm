@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-FileCopyrightText: 2026 Isak Ruas
+# SPDX-License-Identifier: AGPL-3.0-only
 # Builds the PQSM programs without Docker: BoringSSL at the pinned commit
 # (BORINGSSL_COMMIT), then this directory with -Werror, then the tests.
 # Used for macOS and for Windows (llvm-mingw, in the shell of Git for

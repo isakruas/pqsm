@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // Retirement of identity keys: the status table, "Processing a Retirement
 // Message" (rules 1-3 with the three cases of rule 2), receive steps 10-12
 // for Retirement Notices, the successor check, the relay, and "Retiring

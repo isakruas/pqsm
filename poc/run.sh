@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-FileCopyrightText: 2026 Isak Ruas
+# SPDX-License-Identifier: AGPL-3.0-only
 # Build and test the PQSM implementation inside the Docker image (BoringSSL pinned).
 #   ./run.sh            build image, then: g++ and clang++ builds (-Werror) + ctest,
 #                       ASan/UBSan build + ctest, libFuzzer run (FUZZ_SECONDS, default 120)

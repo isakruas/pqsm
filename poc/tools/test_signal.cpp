@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // pqsm_test_signal PID stop|reopen: asks a running pqsm daemon to stop
 // cleanly or to reopen its log file (os::requestStop, os::requestLogReopen:
 // SIGTERM and SIGHUP on POSIX, the daemon's named events on Windows). Used

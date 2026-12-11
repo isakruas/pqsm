@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // The operating system layer: everything the library and the programs need
 // from the system, behind one interface. src/os_posix.cpp implements it on
 // Linux and macOS, src/os_windows.cpp on Windows; no other file includes a
@@ -85,6 +87,24 @@ void setNonBlocking(Socket s);
 void setReuseAddress(Socket s);
 // A boolean or integer socket option; false on failure.
 bool setIntOption(Socket s, int level, int name, int value);
+
+// TCP keepalive: after `idle_s` seconds without traffic the system sends a
+// probe every `interval_s` seconds, and fails the connection (a read error)
+// after `count` unanswered probes. It finds a connection that died without
+// a FIN or RST (a NAT or load balancer that dropped it, a peer that lost
+// power), and the probes keep such middleboxes from dropping an idle one.
+struct KeepAlive {
+  int idle_s = 0;
+  int interval_s = 0;
+  int count = 0;
+  bool operator==(const KeepAlive&) const = default;
+};
+// The settings used on the TCP connections of the node and the relay.
+inline constexpr KeepAlive kTcpKeepAlive{60, 15, 4};
+// False if the system refused one of the options.
+bool setKeepAlive(Socket s, const KeepAlive& k);
+// The settings of a TCP socket; nullopt if keepalive is off or unreadable.
+std::optional<KeepAlive> keepAliveOf(Socket s);
 
 // Transfers; < 0 on error (socketError() tells why).
 std::ptrdiff_t sendSome(Socket s, const void* p, std::size_t n);

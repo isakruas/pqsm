@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // libFuzzer target: every decoder, Node::receive (the 12 steps),
 // Node::processBundle, Node::processRetirement, Relay::handle over both
 // kinds of transport, and the stream framing, on arbitrary input. Also

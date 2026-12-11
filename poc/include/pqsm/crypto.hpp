@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // Cryptographic building blocks for PQSM, on top of BoringSSL.
 // All BoringSSL objects are owned by RAII types; secret material is wiped.
 #pragma once

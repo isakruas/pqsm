@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // Node behaviour: happy paths and one negative test per receive step 1-11
 // and per bundle-validation rule, for every implemented suite; prekeys,
 // Bundles, sending, several identity keys per suite, Message Exchanges and

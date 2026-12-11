@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // Configuration files of pqsm-node and pqsm-relay (README "Configuration").
 //
 //   # comment

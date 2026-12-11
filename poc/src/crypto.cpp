@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 #include "pqsm/crypto.hpp"
 
 #include <openssl/aead.h>

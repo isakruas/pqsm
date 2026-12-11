@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // Shared by pqsm-node and pqsm-relay: logging, the clock, signals,
 // passphrases and small file helpers. Header-only, used by the programs.
 #pragma once

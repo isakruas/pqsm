@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Isak Ruas
+# SPDX-License-Identifier: AGPL-3.0-only
 """Extract official known-answer test vectors from the IETF text documents
 into a C++ include file (tests/kat_vectors.inc).
 

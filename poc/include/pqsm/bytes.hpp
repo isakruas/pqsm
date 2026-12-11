@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // Byte strings, big-endian codecs and secret-holding buffers.
 #pragma once
 

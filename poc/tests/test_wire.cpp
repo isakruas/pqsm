@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // Round-trip and length-check tests for every structure and suite.
 #include "pqsm/node.hpp"
 #include "harness.hpp"

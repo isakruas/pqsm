@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 #include "pqsm/net.hpp"
 
 #include <cstring>
@@ -144,6 +146,7 @@ std::optional<std::pair<Fd, std::string>> TcpListener::acceptFd() {
   socklen_t len = sizeof a;
   const os::Socket fd = os::acceptSocket(fd_.get(), reinterpret_cast<sockaddr*>(&a), &len);
   if (fd == os::kInvalidSocket) return std::nullopt;
+  os::setKeepAlive(fd, os::kTcpKeepAlive);
   return std::make_pair(Fd(fd), addressText(reinterpret_cast<sockaddr*>(&a)));
 }
 
@@ -280,6 +283,7 @@ Fd connectNonBlocking(const std::string& host, std::uint16_t port) {
     Fd fd(os::openSocket(a.addr.ss_family, SOCK_STREAM));
     if (!fd.valid()) continue;
     os::setNonBlocking(fd.get());
+    os::setKeepAlive(fd.get(), os::kTcpKeepAlive);
     if (::connect(fd.get(), reinterpret_cast<const sockaddr*>(&a.addr), a.len) == 0 ||
         os::isInProgress(os::socketError()))
       return fd;

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // Sockets for the "Transport" section: TCP with uint32 length framing,
 // UDP with one message per datagram, over IPv4 and IPv6.
 #pragma once
@@ -72,7 +74,8 @@ class TcpListener {
   // Listens on host:port (IPv4 or IPv6; port 0 = any free port).
   static TcpListener bindTo(const std::string& host, std::uint16_t port);
   std::uint16_t port() const { return port_; }
-  // Accepts one connection; nullopt if none is waiting (non-blocking listeners).
+  // Accepts one connection, with TCP keepalive (os::kTcpKeepAlive); nullopt
+  // if none is waiting (non-blocking listeners).
   std::optional<std::pair<Fd, std::string>> acceptFd();
   std::optional<TcpStream> accept();
   os::Socket fd() const { return fd_.get(); }
@@ -142,7 +145,8 @@ class Connection {
 };
 
 // Starts a non-blocking TCP connect to host:port (first resolved address
-// that accepts the socket). Throws std::runtime_error on failure to start.
+// that accepts the socket), with TCP keepalive (os::kTcpKeepAlive). Throws
+// std::runtime_error on failure to start.
 Fd connectNonBlocking(const std::string& host, std::uint16_t port);
 // The result of a connect once the socket is writable: 0 or an error (os::errorText).
 int connectResult(os::Socket fd);

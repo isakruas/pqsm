@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // In-process network of Agents and Relays, with an injected clock: the pump
 // plays the daemons' event loop (connections that the Agents want, their
 // messages to the relays, the relays' answers and retrieval batches back),

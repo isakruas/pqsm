@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // For the end-to-end exposure test only: plays an attacker who obtained a
 // copy of a node's state directory and its passphrase. It signs a Rotation
 // of the node's active identity key (suite 0x01) to a key of its own, and

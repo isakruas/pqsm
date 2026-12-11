@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // The node's policy layer: everything the specification leaves to the
 // implementation's choice, on top of `Node` (README "Node policy").
 //

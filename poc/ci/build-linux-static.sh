@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-FileCopyrightText: 2026 Isak Ruas
+# SPDX-License-Identifier: AGPL-3.0-only
 # Builds and tests statically linked Linux programs (musl, Alpine) for one
 # Docker platform; they run on any Linux distribution of that architecture.
 #   ci/build-linux-static.sh PLATFORM WORK_DIR [NAME]   (e.g. linux/arm64 build/static-arm64)

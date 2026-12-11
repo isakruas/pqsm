@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // Deterministic PQSM test vectors (see README, "Test vectors").
 #pragma once
 

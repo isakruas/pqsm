@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!-- SPDX-FileCopyrightText: 2026 Isak Ruas -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- UTF-8 as the process code page (Windows 10 1903 and later): command
      line arguments, paths and console text are UTF-8 like on POSIX. -->
 <assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">

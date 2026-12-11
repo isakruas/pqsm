@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // A PQSM node ("Node State"): for each supported suite, its own Node
 // Identifiers, one retirement table, the outstanding Fetches, the Bundles it
 // holds and the one-time prekeys it has encrypted to; for each identity key,

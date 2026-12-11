@@ -1,0 +1,53 @@
+PQSM proof-of-concept implementation (pqsm-node, pqsm-relay and the
+library, tests and tools in this directory)
+Copyright (C) 2026 Isak Ruas
+
+This program is free software: you can redistribute it and/or modify it
+under the terms of the GNU Affero General Public License, version 3 only,
+as published by the Free Software Foundation (the file LICENSE).
+
+This program is distributed in the hope that it will be useful, but
+WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero
+General Public License for more details.
+
+Source code
+-----------
+The complete source code of every published build is in the repository
+https://github.com/isakruas/pqsm (directory poc/) at the commit or tag the
+build names. Under section 13 of the license, whoever runs a modified
+version of pqsm-node or pqsm-relay that users interact with over a
+network must offer those users the source code of that version.
+
+Commercial license
+------------------
+Isak Ruas, the copyright holder of this implementation
+(and licensee of its contributions under CLA.md), also licenses it under
+other terms. A commercial license is for those who
+cannot meet the conditions of the GNU AGPL, for example to ship the
+programs or the library in a closed product, or to run a modified node
+or relay as a network service without publishing its source. Contact:
+https://github.com/isakruas/pqsm.
+
+Contributions
+-------------
+Contributions to this directory are accepted only under the Contributor
+Agreement in CLA.md. Contributors keep the copyright in their
+contributions and grant Isak Ruas a license to use and
+sublicense them under any terms, so that the implementation can be
+offered under both licenses.
+
+Third-party software
+--------------------
+BoringSSL (https://boringssl.googlesource.com/boringssl), at the commit in
+BORINGSSL_COMMIT, is statically linked into pqsm-node and pqsm-relay and
+performs every cryptographic operation. It is licensed under the Apache
+License, Version 2.0; its license file is shipped with the programs as
+licenses/BoringSSL-LICENSE. Its source code is available at that address
+and commit.
+
+tests/kat_vectors.inc holds known-answer test vectors extracted by
+tools/extract_kats.py from IETF documents (RFCs and Internet-Drafts). They
+are used only by the tests and are not part of the programs; code
+components of IETF documents are licensed by the IETF Trust under the
+Revised BSD License (https://trustee.ietf.org/license-info).

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // pqsm-relay: the PQSM relay daemon (README "pqsm-relay").
 //
 //   pqsm-relay [-c CONFIG] run [--ready-file FILE]

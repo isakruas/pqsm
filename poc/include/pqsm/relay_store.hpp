@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // Durable relay state (implementation-specific; README "On-disk format").
 // One small file per record, each replaced atomically and checksummed, so
 // that a Fetch or a stored Sealed Message rewrites only what it changes:

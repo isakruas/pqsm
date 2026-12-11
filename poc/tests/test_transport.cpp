@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // "Transport": uint32 framing over a stream, one message per datagram, a
 // message too large for a datagram goes over a stream, a relay rejects a
 // Fetch received over a datagram transport that does not verify source
@@ -177,6 +179,24 @@ TEST("TCP: framed messages in both directions, partial reads, close") {
   CHECK(!c.receiveMessage(50));  // nothing more: timeout
   { net::TcpStream gone = std::move(c); }
   CHECK(!srv->receiveMessage(5000));  // peer closed
+}
+
+TEST("TCP keepalive: on the node's connects and the relay's accepted connections, off on a plain socket") {
+  auto l = net::TcpListener::bind(0);
+  net::Fd c = net::connectNonBlocking("127.0.0.1", l.port());
+  CHECK(os::keepAliveOf(c.get()) == os::kTcpKeepAlive);
+  std::optional<std::pair<net::Fd, std::string>> a;
+  for (int i = 0; i < 100 && !a; ++i) {
+    os::PollFd p{l.fd(), os::kPollIn, 0};
+    os::poll(&p, 1, 50);
+    a = l.acceptFd();
+  }
+  CHECK(a.has_value());
+  if (a) CHECK(os::keepAliveOf(a->first.get()) == os::kTcpKeepAlive);
+  net::Fd plain(os::openSocket(AF_INET, SOCK_STREAM));
+  CHECK(!os::keepAliveOf(plain.get()));
+  CHECK(os::setKeepAlive(plain.get(), os::KeepAlive{30, 5, 3}));
+  CHECK(os::keepAliveOf(plain.get()) == (os::KeepAlive{30, 5, 3}));
 }
 
 TEST("UDP: one message per datagram; a message that does not fit is refused, and sendToRelay uses the stream") {

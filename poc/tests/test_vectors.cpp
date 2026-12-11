@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // Test vectors: regeneration is byte-for-byte reproducible, matches the
 // committed poc/test-vectors.json, and every message is accepted by its
 // recipient (generate() throws otherwise).

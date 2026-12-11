@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Isak Ruas
+// SPDX-License-Identifier: AGPL-3.0-only
 // Known-answer tests against the official vectors of draft-ietf-hpke-pq-05
 // (Appendix A), draft-irtf-cfrg-concrete-hybrid-kems-03 (Appendix A.2,
 // MLKEM768-X25519), RFC 9180 (Appendix A, base mode) and RFC 8032 (7.1),
