@@ -65,7 +65,7 @@ informative:
   RFC9420:
   RFC9580:
   RFC10073:
-  I-D.ietf-openpgp-pqc:
+  RFC9980:
   DOUBLE-RATCHET:
     title: "The Double Ratchet Algorithm"
     target: https://signal.org/docs/specifications/doubleratchet/
@@ -169,7 +169,7 @@ the only state shared through relays is the recipient's prekeys.
 Existing protocols cover parts of this:
 
 * OpenPGP {{RFC9580}}, with its post-quantum algorithms
-  {{I-D.ietf-openpgp-pqc}}, also needs no session. It encrypts to a
+  {{RFC9980}}, also needs no session. It encrypts to a
   long-term key, so it has no forward secrecy, and it does not hide the
   sender from the parties that carry the message.
 
