@@ -190,7 +190,7 @@ std::string generate(std::vector<SuiteVectors>* out) {
   const std::vector<Suite> suites{Suite::kEd25519_XWing, Suite::kMlDsa65Ed25519_XWing};
   Json j;
   j.open("", '{');
-  j.str("description", "PQSM deterministic test vectors (draft-ruas-cfrg-pqsm), suites 0x01 and 0x02");
+  j.str("description", "PQSM deterministic test vectors (draft-ruas-pqsm), suites 0x01 and 0x02");
   j.str("generator", "poc/tools/gen_vectors.cpp (BoringSSL e03ce00244c9e38f60a52245d3c8a4e4669780ea)");
   j.str("seed_derivation",
         "seed(node,label,n) = first n bytes of SHA256(ASCII(PQSM-PoC-test-seed)||0x00||node||0x00||label||0x00||uint32(i)) for i=0,1,...");

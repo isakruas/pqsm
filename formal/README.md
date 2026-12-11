@@ -1,7 +1,7 @@
 # Lean 4 model of PQSM
 
 This directory holds a Lean 4 model of the protocol specified in
-`../draft-ruas-cfrg-pqsm.md`. The specification is the only source: every
+`../draft-ruas-pqsm.md`. The specification is the only source: every
 definition follows its text, and every theorem states a property that the
 text claims or requires. The model is symbolic. Cryptographic algorithms
 are abstract functions, and their security properties are explicit

@@ -1,7 +1,7 @@
 # PQSM implementation (C++20, BoringSSL)
 
-An implementation of `draft-ruas-cfrg-pqsm`, Post-Quantum Sealed Messaging
-(the specification is `../draft-ruas-cfrg-pqsm.md`). It consists of:
+An implementation of `draft-ruas-pqsm`, Post-Quantum Sealed Messaging
+(the specification is `../draft-ruas-pqsm.md`). It consists of:
 
 * `pqsm-node`: a node daemon and its command line. It keeps the node's
   identity keys and prekeys, publishes prekeys at relays, sends and

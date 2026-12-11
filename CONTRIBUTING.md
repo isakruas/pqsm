@@ -17,17 +17,8 @@ BCP 78, 79, the TLP, and the TLP rules regarding code components (e.g. being
 subject to a Simplified BSD License) in Contributions.
 
 
-## Working Group Information
+## Discussion
 
-Discussion of this work occurs on the [Crypto Forum
-Research Group mailing list](mailto:cfrg@ietf.org)
-([archive](https://mailarchive.ietf.org/arch/browse/cfrg),
-[subscribe](https://mailman.irtf.org/mailman/listinfo/cfrg)).
-In addition to contributions in GitHub, you are encouraged to participate in
-discussions there.
-
-**Note**: Some working groups adopt a policy whereby substantive discussion of
-technical issues needs to occur on the mailing list.
-
-You might also like to familiarize yourself with other
-[Research Group documents](https://datatracker.ietf.org/rg/cfrg/documents/).
+This document is an individual submission, intended for the Independent
+Submission Stream. Discussion takes place in the issues and pull
+requests of this repository.

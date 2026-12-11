@@ -3,13 +3,11 @@ title: "PQSM: Post-Quantum Sealed Messaging"
 abbrev: "PQSM"
 category: info
 
-docname: draft-ruas-cfrg-pqsm-latest
-submissiontype: IRTF
+docname: draft-ruas-pqsm-latest
+submissiontype: independent
 number:
 date:
 v: 3
-area: "IRTF"
-workgroup: "Crypto Forum"
 keyword:
  - peer-to-peer
  - post-quantum
@@ -17,12 +15,8 @@ keyword:
  - HPKE
 
 venue:
-  group: "Crypto Forum"
-  type: "Research Group"
-  mail: "cfrg@ietf.org"
-  arch: "https://mailarchive.ietf.org/arch/browse/cfrg"
   github: "isakruas/pqsm"
-  latest: "https://isakruas.github.io/pqsm/draft-ruas-cfrg-pqsm.html"
+  latest: "https://isakruas.github.io/pqsm/draft-ruas-pqsm.html"
 
 author:
   -
@@ -84,6 +78,12 @@ informative:
     author:
       org: Signal Messenger
     date: 2023
+  SEALED-SENDER:
+    title: "Technology preview: Sealed sender for Signal"
+    target: https://signal.org/blog/sealed-sender/
+    author:
+      org: Signal Messenger
+    date: 2018
 
 --- abstract
 
@@ -122,8 +122,9 @@ own. PQSM combines the following existing techniques:
   forward secrecy per message without requiring the recipient to be
   online.
 
-* Sealed sender: the sender's identity and signature are inside the
-  encrypted part, so relays only learn the recipient.
+* Sealed sender, as in {{SEALED-SENDER}}: the sender's identity and
+  signature are inside the encrypted part, so relays only learn the
+  recipient.
 
 * Ed25519 {{RFC8032}} signatures, optionally combined with ML-DSA
   {{FIPS204}} for post-quantum authentication.

@@ -7,7 +7,7 @@ signatures, and confidentiality, sender hiding and forward secrecy of
 Sealed Messages. Each property is proved under standard assumptions on
 the primitives, with an explicit probability bound.
 
-The models follow `draft-ruas-cfrg-pqsm.md`, sections "Cipher Suites",
+The models follow `draft-ruas-pqsm.md`, sections "Cipher Suites",
 "Signatures", "Node Identifiers", "Prekey Records", "Sealed Message",
 "Inner Message", "Retrieval Messages", "Revocation", "Rotation",
 "Encryption", "Receiving a Sealed Message", "Retrieving Stored Messages",

@@ -2,15 +2,15 @@
 
 This is the working area for the individual Internet-Draft, "PQSM: Post-Quantum Sealed Messaging".
 
-* [Editor's Copy](https://isakruas.github.io/pqsm/#go.draft-ruas-cfrg-pqsm.html)
-* [Datatracker Page](https://datatracker.ietf.org/doc/draft-ruas-cfrg-pqsm)
-* [Individual Draft](https://datatracker.ietf.org/doc/html/draft-ruas-cfrg-pqsm)
-* [Compare Editor's Copy to Individual Draft](https://isakruas.github.io/pqsm/#go.draft-ruas-cfrg-pqsm.diff)
+* [Editor's Copy](https://isakruas.github.io/pqsm/#go.draft-ruas-pqsm.html)
+* [Datatracker Page](https://datatracker.ietf.org/doc/draft-ruas-pqsm)
+* [Individual Draft](https://datatracker.ietf.org/doc/html/draft-ruas-pqsm)
+* [Compare Editor's Copy to Individual Draft](https://isakruas.github.io/pqsm/#go.draft-ruas-pqsm.diff)
 
 
 ## Repository Layout
 
-* `draft-ruas-cfrg-pqsm.md`: the specification. It is the only source;
+* `draft-ruas-pqsm.md`: the specification. It is the only source;
   the directories below follow it.
 * [`formal/`](formal/README.md): a model of the specification in Lean 4,
   with machine-checked proofs of properties of the message formats and of

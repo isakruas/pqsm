@@ -1,5 +1,5 @@
 {
-  "description": "PQSM deterministic test vectors (draft-ruas-cfrg-pqsm), suites 0x01 and 0x02",
+  "description": "PQSM deterministic test vectors (draft-ruas-pqsm), suites 0x01 and 0x02",
   "generator": "poc/tools/gen_vectors.cpp (BoringSSL e03ce00244c9e38f60a52245d3c8a4e4669780ea)",
   "seed_derivation": "seed(node,label,n) = first n bytes of SHA256(ASCII(PQSM-PoC-test-seed)||0x00||node||0x00||label||0x00||uint32(i)) for i=0,1,...",
   "determinism": "identity: Ed25519 RFC 8032 seed, ML-DSA-65 FIPS 204 seed xi; prekeys: HPKE DeriveKeyPair(ikm) (draft-ietf-hpke-pq); encapsulation: X-Wing EncapsDerand with ikmE = ML-KEM m (32) || X25519 ephemeral secret (32); ML-DSA deterministic variant (rnd = 0^32), used for vectors only",
