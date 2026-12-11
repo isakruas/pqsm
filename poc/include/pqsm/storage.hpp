@@ -1,6 +1,7 @@
 // State at rest (implementation-specific, not part of the specification).
 //
-// * Files: private directories (0700, owned by the user) and files (0600);
+// * Files: private directories (0700, owned by the user) and files (0600;
+//   on Windows the equivalent access control lists, see pqsm/os.hpp);
 //   atomic, crash-safe replacement (write a temporary file, fsync, rename,
 //   fsync the directory); an exclusive lock per state directory.
 // * Sealed containers: a versioned header and an XChaCha20-Poly1305
@@ -21,6 +22,7 @@
 #include <vector>
 
 #include "pqsm/bytes.hpp"
+#include "pqsm/os.hpp"
 
 namespace pqsm::storage {
 
@@ -72,18 +74,19 @@ bool isTempName(const std::string& name);
 enum class FaultPoint { kTempWritten, kRenamed };
 void setFaultHook(std::function<void(FaultPoint, const std::string& name)> hook);
 
-// An exclusive advisory lock (flock) on dir/lock, held for the lifetime of
-// the object. Throws kLocked if another process holds it.
+// An exclusive lock on dir/lock (flock on POSIX, LockFileEx on Windows),
+// held for the lifetime of the object. Throws kLocked if another process
+// holds it.
 class DirLock {
  public:
   explicit DirLock(const std::string& dir);
-  DirLock(DirLock&& o) noexcept : fd_(o.fd_) { o.fd_ = -1; }
+  DirLock(DirLock&& o) noexcept = default;
   DirLock& operator=(DirLock&&) = delete;
   DirLock(const DirLock&) = delete;
   ~DirLock();
 
  private:
-  int fd_ = -1;
+  os::File file_;
 };
 
 // ------------------------------------------------------- sealed containers

@@ -239,9 +239,7 @@ TEST("agent: state and pre-signed parsing is strict") {
 
 TEST("agent through the encrypted store: commit, reopen with the passphrase, same state") {
   namespace st = pqsm::storage;
-  std::string tmpl = "/tmp/pqsm-persist-XXXXXX";
-  if (const char* t = std::getenv("TMPDIR")) tmpl = std::string(t) + "/pqsm-persist-XXXXXX";
-  CHECK(::mkdtemp(tmpl.data()) != nullptr);
+  const std::string tmpl = pqsm::os::makeTempDir("pqsm-persist");
   const st::NodeStore::Paths paths{tmpl + "/state", tmpl + "/presigned"};
   const std::string pass = "pass";
   const ByteView pv(reinterpret_cast<const std::uint8_t*>(pass.data()), pass.size());
@@ -256,10 +254,13 @@ TEST("agent through the encrypted store: commit, reopen with the passphrase, sam
     SecretBytes state = net["alice"].exportState();
     s.commit(state.view());
   }
-  st::NodeStore s = st::NodeStore::open(paths, pv);
-  st::NodeStore::Loaded l = s.load();
-  auto a = Agent::load(l.state.view(), l.presigned.view(), net.peers.at("alice").opts);
-  CHECK(a->describeIds() == net["alice"].describeIds());
+  {
+    st::NodeStore s = st::NodeStore::open(paths, pv);
+    st::NodeStore::Loaded l = s.load();
+    auto a = Agent::load(l.state.view(), l.presigned.view(), net.peers.at("alice").opts);
+    CHECK(a->describeIds() == net["alice"].describeIds());
+  }
+  // (After the store is closed: Windows does not remove an open file's directory.)
   std::filesystem::remove_all(tmpl);
 }
 

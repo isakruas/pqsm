@@ -1,8 +1,6 @@
-// POSIX sockets for the "Transport" section: TCP with uint32 length framing,
+// Sockets for the "Transport" section: TCP with uint32 length framing,
 // UDP with one message per datagram, over IPv4 and IPv6.
 #pragma once
-
-#include <sys/socket.h>
 
 #include <atomic>
 #include <functional>
@@ -13,25 +11,27 @@
 #include <string>
 #include <utility>
 
+#include "pqsm/os.hpp"
 #include "pqsm/relay.hpp"
 #include "pqsm/transport.hpp"
 
 namespace pqsm::net {
 
-// Owning file descriptor.
+// An owning socket.
 class Fd {
  public:
-  explicit Fd(int fd = -1) : fd_(fd) {}
-  Fd(Fd&& o) noexcept : fd_(o.fd_) { o.fd_ = -1; }
+  explicit Fd(os::Socket fd = os::kInvalidSocket) : fd_(fd) {}
+  Fd(Fd&& o) noexcept : fd_(o.fd_) { o.fd_ = os::kInvalidSocket; }
   Fd& operator=(Fd&& o) noexcept;
   Fd(const Fd&) = delete;
   Fd& operator=(const Fd&) = delete;
   ~Fd() { reset(); }
-  int get() const { return fd_; }
+  os::Socket get() const { return fd_; }
+  bool valid() const { return fd_ != os::kInvalidSocket; }
   void reset() noexcept;
 
  private:
-  int fd_;
+  os::Socket fd_;
 };
 
 struct SockAddr {
@@ -43,7 +43,6 @@ std::vector<SockAddr> resolve(const std::string& host, std::uint16_t port, int s
 // The numeric address of a socket address (without port), for limits and logs.
 std::string addressText(const sockaddr* a);
 std::string addressPortText(const sockaddr* a);
-void setNonBlocking(int fd);
 
 // ------------------------------------------- blocking helpers (tests, CLI)
 
@@ -59,7 +58,7 @@ class TcpStream {
   // The next message; nullopt when the peer closed the connection or when
   // `timeout_ms` (>= 0) passed. Throws DecodeError on an oversized frame.
   std::optional<Bytes> receiveMessage(int timeout_ms = -1);
-  int fd() const { return fd_.get(); }
+  os::Socket fd() const { return fd_.get(); }
 
  private:
   Fd fd_;
@@ -76,7 +75,7 @@ class TcpListener {
   // Accepts one connection; nullopt if none is waiting (non-blocking listeners).
   std::optional<std::pair<Fd, std::string>> acceptFd();
   std::optional<TcpStream> accept();
-  int fd() const { return fd_.get(); }
+  os::Socket fd() const { return fd_.get(); }
 
  private:
   TcpListener(Fd fd, std::uint16_t port) : fd_(std::move(fd)), port_(port) {}
@@ -100,7 +99,7 @@ class UdpSocket {
   std::optional<std::pair<Bytes, std::uint16_t>> receive(int timeout_ms);
   // The next datagram and its source address; nullopt if none is waiting.
   std::optional<std::pair<Bytes, std::string>> receiveFrom();
-  int fd() const { return fd_.get(); }
+  os::Socket fd() const { return fd_.get(); }
 
  private:
   UdpSocket(Fd fd, std::uint16_t port) : fd_(std::move(fd)), port_(port) {}
@@ -121,7 +120,7 @@ Transport sendToRelay(UdpSocket& udp, std::uint16_t relay_udp_port, TcpStream& t
 class Connection {
  public:
   Connection(Fd fd, std::string peer, std::size_t max_frame);
-  int fd() const { return fd_.get(); }
+  os::Socket fd() const { return fd_.get(); }
   const std::string& peer() const { return peer_; }
   // Reads what is available; false when the peer closed or on error.
   // Throws DecodeError once a frame exceeds the limit.
@@ -145,8 +144,8 @@ class Connection {
 // Starts a non-blocking TCP connect to host:port (first resolved address
 // that accepts the socket). Throws std::runtime_error on failure to start.
 Fd connectNonBlocking(const std::string& host, std::uint16_t port);
-// The result of a connect once the socket is writable: 0 or an errno value.
-int connectResult(int fd);
+// The result of a connect once the socket is writable: 0 or an error (os::errorText).
+int connectResult(os::Socket fd);
 
 // --------------------------------------------------------------- relay server
 
@@ -175,8 +174,8 @@ class RelayServer {
   std::vector<std::uint16_t> tcpPorts() const;
   std::vector<std::uint16_t> udpPorts() const;
   // Waits up to `timeout_ms` for input and processes all of it. Returns
-  // true if `wake_fd` (>= 0) became readable.
-  bool pollOnce(int timeout_ms, int wake_fd = -1);
+  // true if `wake_fd` (if valid) became readable.
+  bool pollOnce(int timeout_ms, os::Socket wake_fd = os::kInvalidSocket);
   void run(const std::atomic<bool>& stop);
   // Flushes what can be written and closes every connection.
   void shutdown();
@@ -192,22 +191,21 @@ class RelayServer {
     bool close_after_flush = false;
   };
   void process(ByteView msg, Transport t, const std::string& source, Conn* from);
-  void closeConn(int fd);
+  void closeConn(os::Socket fd);
   void deliver(const Relay::Result& res);
   Relay& relay_;
   RelayServerOptions opts_;
   Clock clock_;
   std::vector<TcpListener> tcp_;
   std::vector<UdpSocket> udp_;
-  std::map<int, Conn> conns_;
+  std::map<os::Socket, Conn> conns_;
 };
 
-// ------------------------------------------------------------ unix sockets
+// ----------------------------------------------------------- local sockets
 
-// A listening Unix stream socket at `path` (mode 0600), replacing a stale one.
-Fd listenUnix(const std::string& path);
-Fd connectUnix(const std::string& path);
-// The uid of the peer of a Unix socket (SO_PEERCRED).
-long peerUid(int fd);
+// A listening local stream socket at `path` that only the user can reach
+// (os::listenLocal), replacing a stale one.
+Fd listenLocal(const std::string& path);
+Fd connectLocal(const std::string& path);
 
 }  // namespace pqsm::net

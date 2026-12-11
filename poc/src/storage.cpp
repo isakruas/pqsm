@@ -1,23 +1,25 @@
 #include "pqsm/storage.hpp"
 
-#include <dirent.h>
-#include <fcntl.h>
-#include <sys/file.h>
-#include <sys/stat.h>
-#include <unistd.h>
-
 #include <algorithm>
-#include <cerrno>
 #include <cstring>
 
 #include "pqsm/crypto.hpp"
+#include "pqsm/os.hpp"
 
 namespace pqsm::storage {
 
 namespace {
 
-[[noreturn]] void ioError(const std::string& what) {
-  throw StorageError(ErrorKind::kIo, what + ": " + std::strerror(errno));
+[[noreturn]] void ioError(const os::Error& e) { throw StorageError(ErrorKind::kIo, e.what()); }
+
+// Runs a system operation, turning its failure into a StorageError (kIo).
+template <class F>
+auto io(F f) -> decltype(f()) {
+  try {
+    return f();
+  } catch (const os::Error& e) {
+    ioError(e);
+  }
 }
 
 std::function<void(FaultPoint, const std::string&)>& faultHook() {
@@ -25,26 +27,11 @@ std::function<void(FaultPoint, const std::string&)>& faultHook() {
   return h;
 }
 
-}  // namespace
-
-void syncDir(const std::string& dir) {
-  int fd = ::open(dir.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-  if (fd < 0) ioError("open directory " + dir);
-  int r = ::fsync(fd);
-  int e = errno;
-  ::close(fd);
-  errno = e;
-  if (r != 0) ioError("fsync directory " + dir);
-}
-
-namespace {
-void fsyncDir(const std::string& dir) { syncDir(dir); }
-
-void checkPrivate(const struct stat& st, const std::string& path, bool dir) {
-  if (dir ? !S_ISDIR(st.st_mode) : !S_ISREG(st.st_mode))
+void checkPrivate(os::Kind kind, const os::Privacy& p, const std::string& path, bool dir) {
+  if (kind != (dir ? os::Kind::kDirectory : os::Kind::kRegular))
     throw StorageError(ErrorKind::kPermissions, path + ": not a " + (dir ? "directory" : "regular file"));
-  if (st.st_uid != ::geteuid()) throw StorageError(ErrorKind::kPermissions, path + ": not owned by this user");
-  if (st.st_mode & 077)
+  if (!p.owned_by_user) throw StorageError(ErrorKind::kPermissions, path + ": not owned by this user");
+  if (p.open_to_others)
     throw StorageError(ErrorKind::kPermissions,
                        path + ": accessible by group or others (" + (dir ? "chmod 700" : "chmod 600") + ")");
 }
@@ -53,44 +40,36 @@ constexpr char kMagic[8] = {'P', 'Q', 'S', 'M', 'S', 'E', 'A', 'L'};
 
 }  // namespace
 
+void syncDir(const std::string& dir) {
+  io([&] { os::syncDir(dir); });
+}
+
 std::string joinPath(const std::string& dir, const std::string& name) {
   if (dir.empty()) return name;
-  return dir.back() == '/' ? dir + name : dir + "/" + name;
+  return dir.back() == '/' || dir.back() == '\\' ? dir + name : dir + "/" + name;
 }
 
 void ensurePrivateDir(const std::string& path) {
-  struct stat st {};
-  if (::lstat(path.c_str(), &st) != 0) {
-    if (errno != ENOENT) ioError("stat " + path);
-    if (::mkdir(path.c_str(), 0700) != 0 && errno != EEXIST) ioError("mkdir " + path);
-    if (::lstat(path.c_str(), &st) != 0) ioError("stat " + path);
-  }
-  checkPrivate(st, path, true);
+  io([&] {
+    if (os::pathKind(path) == os::Kind::kNone) os::makePrivateDir(path);
+  });
+  const os::Kind kind = io([&] { return os::pathKind(path); });
+  if (kind != os::Kind::kDirectory) checkPrivate(kind, {}, path, true);
+  checkPrivate(kind, io([&] { return os::privacyOf(path); }), path, true);
 }
 
 std::optional<Bytes> readPrivateFile(const std::string& path, std::size_t max_size) {
-  int fd = ::open(path.c_str(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
-  if (fd < 0) {
-    if (errno == ENOENT) return std::nullopt;
-    ioError("open " + path);
-  }
-  struct Closer {
-    int fd;
-    ~Closer() { ::close(fd); }
-  } closer{fd};
-  struct stat st {};
-  if (::fstat(fd, &st) != 0) ioError("stat " + path);
-  checkPrivate(st, path, false);
-  if (static_cast<std::uint64_t>(st.st_size) > max_size)
-    throw StorageError(ErrorKind::kCorrupted, path + ": file larger than allowed");
-  Bytes out(static_cast<std::size_t>(st.st_size));
+  std::optional<os::File> f = io([&] { return os::openRead(path); });
+  if (!f) return std::nullopt;
+  checkPrivate(io([&] { return f->kind(); }), io([&] { return f->privacy(); }), path, false);
+  const std::uint64_t size = io([&] { return f->size(); });
+  if (size > max_size) throw StorageError(ErrorKind::kCorrupted, path + ": file larger than allowed");
+  Bytes out(static_cast<std::size_t>(size));
   std::size_t got = 0;
   while (got < out.size()) {
-    ssize_t k = ::read(fd, out.data() + got, out.size() - got);
-    if (k < 0 && errno == EINTR) continue;
-    if (k < 0) ioError("read " + path);
+    const std::size_t k = io([&] { return f->read(out.data() + got, out.size() - got); });
     if (k == 0) throw StorageError(ErrorKind::kCorrupted, path + ": file changed while reading");
-    got += static_cast<std::size_t>(k);
+    got += k;
   }
   return out;
 }
@@ -100,61 +79,46 @@ bool isTempName(const std::string& name) { return !name.empty() && name[0] == '.
 void writeFileAtomic(const std::string& dir, const std::string& name, ByteView data) {
   std::uint8_t rnd[8];
   randomBytes(rnd, sizeof rnd);
-  const std::string tmp_name = "." + name + ".tmp-" + std::to_string(::getpid()) + "-" + toHex(ByteView(rnd, 8));
+  const std::string tmp_name = "." + name + ".tmp-" + std::to_string(os::processId()) + "-" + toHex(ByteView(rnd, 8));
   const std::string tmp = joinPath(dir, tmp_name);
-  int fd = ::open(tmp.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
-  if (fd < 0) ioError("create " + tmp);
   bool ok = false;
   struct Cleanup {
-    int& fd;
     const std::string& tmp;
     bool& ok;
     ~Cleanup() {
-      if (fd >= 0) ::close(fd);
-      if (!ok) ::unlink(tmp.c_str());
+      if (ok) return;
+      try {
+        os::removeFile(tmp);
+      } catch (...) {
+      }
     }
-  } cleanup{fd, tmp, ok};
-  std::size_t off = 0;
-  while (off < data.size()) {
-    ssize_t k = ::write(fd, data.data() + off, data.size() - off);
-    if (k < 0 && errno == EINTR) continue;
-    if (k <= 0) ioError("write " + tmp);
-    off += static_cast<std::size_t>(k);
+  } cleanup{tmp, ok};
+  {
+    os::File f = io([&] { return os::createPrivate(tmp); });
+    io([&] {
+      f.writeAll(data.data(), data.size());
+      f.sync();
+      f.close();
+    });
   }
-  if (::fsync(fd) != 0) ioError("fsync " + tmp);
-  if (::close(fd) != 0) {
-    fd = -1;
-    ioError("close " + tmp);
-  }
-  fd = -1;
   if (faultHook()) {
     ok = true;  // a simulated crash leaves the temporary file behind
     faultHook()(FaultPoint::kTempWritten, name);
     ok = false;
   }
-  if (::rename(tmp.c_str(), joinPath(dir, name).c_str()) != 0) ioError("rename " + tmp);
+  io([&] { os::replaceFile(tmp, joinPath(dir, name)); });
   ok = true;
   if (faultHook()) faultHook()(FaultPoint::kRenamed, name);
-  fsyncDir(dir);
+  syncDir(dir);
 }
 
 void removeFileDurable(const std::string& dir, const std::string& name) {
-  if (::unlink(joinPath(dir, name).c_str()) != 0) {
-    if (errno == ENOENT) return;
-    ioError("unlink " + joinPath(dir, name));
-  }
-  fsyncDir(dir);
+  if (!io([&] { return os::removeFile(joinPath(dir, name)); })) return;
+  syncDir(dir);
 }
 
 std::vector<std::string> listDir(const std::string& dir) {
-  DIR* d = ::opendir(dir.c_str());
-  if (!d) ioError("opendir " + dir);
-  std::vector<std::string> out;
-  while (struct dirent* e = ::readdir(d)) {
-    std::string n = e->d_name;
-    if (n != "." && n != "..") out.push_back(n);
-  }
-  ::closedir(d);
+  std::vector<std::string> out = io([&] { return os::listDir(dir); });
   std::sort(out.begin(), out.end());
   return out;
 }
@@ -163,27 +127,23 @@ void removeStaleTemps(const std::string& dir) {
   bool removed = false;
   for (const std::string& n : listDir(dir)) {
     if (!isTempName(n)) continue;
-    if (::unlink(joinPath(dir, n).c_str()) != 0 && errno != ENOENT) ioError("unlink " + joinPath(dir, n));
+    io([&] { os::removeFile(joinPath(dir, n)); });
     removed = true;
   }
-  if (removed) fsyncDir(dir);
+  if (removed) syncDir(dir);
 }
 
 void setFaultHook(std::function<void(FaultPoint, const std::string&)> hook) { faultHook() = std::move(hook); }
 
 DirLock::DirLock(const std::string& dir) {
   const std::string path = joinPath(dir, "lock");
-  fd_ = ::open(path.c_str(), O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0600);
-  if (fd_ < 0) ioError("open " + path);
-  if (::flock(fd_, LOCK_EX | LOCK_NB) != 0) {
-    ::close(fd_);
-    fd_ = -1;
+  file_ = io([&] { return os::openLockFile(path); });
+  if (!file_.tryLock()) {
+    file_ = os::File();
     throw StorageError(ErrorKind::kLocked, dir + " is in use by another process");
   }
 }
-DirLock::~DirLock() {
-  if (fd_ >= 0) ::close(fd_);  // releases the lock
-}
+DirLock::~DirLock() = default;  // closing the file releases the lock
 
 // ------------------------------------------------------- sealed containers
 
@@ -292,8 +252,7 @@ SecretBytes openContainer(const MasterKey& key, ContainerKind kind, ByteView fil
 // ------------------------------------------------------------- node store
 
 bool NodeStore::exists(const Paths& paths) {
-  struct stat st {};
-  return ::lstat(joinPath(paths.state_dir, kStateFile).c_str(), &st) == 0;
+  return io([&] { return os::pathKind(joinPath(paths.state_dir, kStateFile)); }) != os::Kind::kNone;
 }
 
 NodeStore NodeStore::create(const Paths& paths, ByteView passphrase, unsigned log2_n) {

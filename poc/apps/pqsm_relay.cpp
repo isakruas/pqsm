@@ -2,14 +2,13 @@
 //
 //   pqsm-relay [-c CONFIG] run [--ready-file FILE]
 //   pqsm-relay [-c CONFIG] addresses
-#include <unistd.h>
-
 #include <algorithm>
 #include <filesystem>
 
 #include "daemon_util.hpp"
 #include "pqsm/config.hpp"
 #include "pqsm/net.hpp"
+#include "pqsm/os.hpp"
 #include "pqsm/relay.hpp"
 #include "pqsm/relay_store.hpp"
 
@@ -24,7 +23,8 @@ constexpr const char* kUsage =
     "  run [--ready-file FILE]   run the relay (creates its state directory on first use)\n"
     "  addresses                 print the relay's own addresses (for the relay lists of nodes)\n"
     "\n"
-    "CONFIG defaults to $PQSM_RELAY_CONFIG, then /etc/pqsm/relay.conf.\n";
+    "CONFIG defaults to $PQSM_RELAY_CONFIG, then /etc/pqsm/relay.conf\n"
+    "(on Windows %ProgramData%\\pqsm\\relay.conf).\n";
 
 // The relay's own addresses: the `address` lines, or else those of its
 // listeners with their bound ports (ports: tcp then udp, in listener order).
@@ -77,7 +77,7 @@ int run(const config::RelayDaemonConfig& cfg, const std::string& ready_file) {
   log.info("pqsm-relay running; addresses" + addrs + "; " + std::to_string(relay.nodeCount()) + " node(s), " +
            std::to_string(relay.retirementCount()) + " retirement status(es) loaded");
   if (!ready_file.empty()) {
-    std::string text = "pid " + std::to_string(::getpid()) + "\n";
+    std::string text = "pid " + std::to_string(os::processId()) + "\n";
     for (const RelayAddress& a : own) text += "address " + relayAddressText(a) + "\n";
     for (auto p : server.tcpPorts()) text += "tcp " + std::to_string(p) + "\n";
     for (auto p : server.udpPorts()) text += "udp " + std::to_string(p) + "\n";
@@ -117,10 +117,11 @@ int run(const config::RelayDaemonConfig& cfg, const std::string& ready_file) {
 }
 
 int mainImpl(int argc, char** argv) {
+  os::setBinaryStdio();
   std::vector<std::string> args(argv + 1, argv + argc);
   std::string cfg_path;
   if (const char* e = std::getenv("PQSM_RELAY_CONFIG"); e && *e) cfg_path = e;
-  else cfg_path = "/etc/pqsm/relay.conf";
+  else cfg_path = os::defaultRelayConfig();
   if (args.size() >= 2 && (args[0] == "-c" || args[0] == "--config")) {
     cfg_path = args[1];
     args.erase(args.begin(), args.begin() + 2);

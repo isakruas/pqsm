@@ -34,9 +34,27 @@ Contents: [Build and install](#build-and-install) ·
 
 ## Build and install
 
-The supported build runs inside the Docker image of this directory (Debian
-trixie, clang 19, g++ 14, BoringSSL built at the pinned commit). Docker is
-rootless here: do not pass `--user`.
+### Downloading the programs
+
+Every release (a tag `v*`) has archives of `pqsm-node` and `pqsm-relay`
+with the example configurations, built and tested by the workflow
+`.github/workflows/poc.yml`, and a `SHA256SUMS` file:
+
+| System | Archives | Notes |
+|--------|----------|-------|
+| Linux | `pqsm-linux-x86_64`, `-aarch64`, `-i386`, `-armv7`, `-armv6`, `-riscv64` (`.tar.gz`) | Static (musl): no dependency, any distribution. |
+| macOS | `pqsm-macos-arm64`, `-x86_64` (`.tar.gz`) | macOS 12 or later. |
+| Windows | `pqsm-windows-x86_64`, `-arm64` (`.zip`) | Static `.exe` files; Windows 10 version 1903 or later. |
+
+These are the architectures that BoringSSL supports (little-endian only:
+not s390x or ppc64le). Unpack the archive and run the programs from where
+they are, or copy them to a directory of the `PATH`.
+
+### Building
+
+The reference build runs inside the Docker image of this directory (Debian
+trixie, clang 19, g++ 14, BoringSSL built at the commit in
+`BORINGSSL_COMMIT`). Docker is rootless here: do not pass `--user`.
 
 ```sh
 ./run.sh                    # builds the image, then:
@@ -61,8 +79,41 @@ configurations in `dist/share/pqsm/examples/`. The programs are linked
 statically against BoringSSL and need only the C++ runtime. Outside the
 image, build BoringSSL at the pinned commit and set `BORINGSSL_ROOT` (its
 install prefix: `include/`, `lib/libcrypto.a`) and `BORINGSSL_SRC` (its
-source tree), as the `Dockerfile` does. The programs run on Linux (they use
-`SO_PEERCRED`, `accept4` and `flock`).
+source tree), as the `Dockerfile` does.
+
+Without Docker, `ci/build-native.sh WORK_DIR` fetches BoringSSL at the
+pinned commit, builds it and this directory (Release, -Werror) and runs
+every test; the programs end up in `WORK_DIR/pqsm/`. It needs git, CMake
+3.25, Ninja and a C++20 compiler (macOS: Xcode's clang; Windows: llvm-mingw
+and NASM, in the shell of Git for Windows, with `CC=clang CXX=clang++`).
+`ci/build-linux-static.sh PLATFORM WORK_DIR` does the same in an Alpine
+container with `-DPQSM_STATIC=ON`, for the static Linux programs. The
+workflow uses these scripts; `ci/package.sh` makes the release directories.
+
+### Operating systems
+
+Everything the programs need from the system is in one layer,
+`include/pqsm/os.hpp`, implemented by `src/os_posix.cpp` (Linux, macOS)
+and `src/os_windows.cpp` (Windows 10 version 1803 or later):
+
+| | POSIX | Windows |
+|-|-------|---------|
+| Private files and directories | owner and mode 0600 / 0700 | owner and a protected access control list granting access to the user, SYSTEM and Administrators only |
+| Lock of a state directory | `flock` | `LockFileEx` |
+| Durable replacement | `fsync`, `rename`, `fsync` of the directory (`F_FULLFSYNC` on macOS) | `FlushFileBuffers`, `MoveFileEx` with write-through |
+| Control socket | Unix socket, peer user from `SO_PEERCRED` / `getpeereid` | AF_UNIX socket, peer user from the peer process (`SIO_AF_UNIX_GETPEERPID`) |
+| Clean stop | `SIGINT`, `SIGTERM` | Ctrl+C, Ctrl+Break, closing the console, or the stop event of the process |
+| Log reopen | `SIGHUP` | the reopen event of the process |
+| Passphrase prompt | `/dev/tty` without echo | the console without echo |
+| Default configuration | `~/.config/pqsm/node.conf`, `/etc/pqsm/relay.conf` | `%APPDATA%\pqsm\node.conf`, `%ProgramData%\pqsm\relay.conf` |
+
+On Windows the events are named `pqsm-stop-PID` and `pqsm-reopen-PID` (in
+the `Global\` namespace when the process may create it, else `Local\`);
+`pqsm_test_signal PID stop|reopen` sets them, and sends `SIGTERM`/`SIGHUP`
+on POSIX. Paths are UTF-8 on every system (the Windows programs run with
+UTF-8 as their code page). Building with `-DPQSM_PORTABLE_POSIX=ON` on
+Linux uses the calls of macOS (no `accept4`, `pipe2`, `SOCK_CLOEXEC`,
+`MSG_NOSIGNAL`) to test them.
 
 ## Quick start
 
@@ -108,10 +159,10 @@ a number with `s`, `m`, `h` or `d`; sizes are bytes, or a number with `K`,
 
 | Key | Default | Meaning |
 |-----|---------|---------|
-| `state_dir` | required | Directory of the node state (created 0700). |
+| `state_dir` | required | Directory of the node state (created 0700; on Windows private, see "Operating systems"). |
 | `presigned_dir` | `<state_dir>/presigned` | Directory of the pre-signed Revocations, apart from the private keys (put it on other media to keep a Revocation when the state is lost). |
 | `passphrase_file` | none | File holding the passphrase or a key file (mode 0600, at most 4096 bytes; one trailing newline is ignored). Without it: `$PQSM_PASSPHRASE`, else the terminal. |
-| `log_file` | standard error | Log file (0600, append). `SIGHUP` reopens it. |
+| `log_file` | standard error | Log file (0600, append). `SIGHUP` (Windows: the reopen event) reopens it. |
 | `log_level` | `info` | `debug`, `info`, `warn` or `error`. |
 | `kdf_log2_n` | 15 | scrypt cost log2(N) used by `init` (10 to 24; r = 8, p = 1). |
 | `relay` | none | `tcp:HOST:PORT` or `udp:HOST:PORT` (IPv6 as `[addr]`), once per address, at most 16: the default relay list of own identity keys ("Relays of a Node"). A `udp` address needs a `tcp` address of the same host (Publish and retrieval use the stream). Keys whose list was set with `set-relays` keep it; the others follow changes of these lines at the next start (publishing at new relays first). |
@@ -192,7 +243,7 @@ pqsm-node [-c CONFIG] COMMAND [ARGS]
 | Command | Effect |
 |---------|--------|
 | `init [--kdf-log2n N]` | Creates the state: one identity key per suite, a pre-signed Revocation of each. Asks for the passphrase twice on a terminal. Refuses an existing state. |
-| `run [--ready-file FILE]` | Runs the daemon. `FILE` receives `pid` and `control` lines once it listens. `SIGINT`/`SIGTERM` stop it cleanly (state committed, connections flushed); `SIGHUP` reopens the log. |
+| `run [--ready-file FILE]` | Runs the daemon. `FILE` receives `pid` and `control` lines once it listens. `SIGINT`/`SIGTERM` (Windows: Ctrl+C, Ctrl+Break, the stop event) stop it cleanly (state committed, connections flushed); `SIGHUP` (Windows: the reopen event) reopens the log. |
 | `id` | Own Node Identifiers: suite, Node Identifier, `active`/`rotated`/`revoked` (plus `exposed`, `deleted`), creation time. |
 | `status` | Daemon state, keys (sequence, prekey counts, peers, relay list), connections, jobs, next deadline. |
 | `peers` | Peers per own key with `last_sequence` and retirement status (successor, verified or not), and other Node Identifiers with a recorded status. |
@@ -212,7 +263,8 @@ pqsm-node [-c CONFIG] COMMAND [ARGS]
 
 Commands other than `init`, `run` and `receive` go to the running daemon
 over `<state_dir>/control.sock` (0600; the daemon accepts only the same
-user, checked with `SO_PEERCRED`). If no daemon runs, they open the state
+user, checked with `SO_PEERCRED`, `getpeereid` or, on Windows, the user of
+the peer process). If no daemon runs, they open the state
 themselves (the passphrase is needed), and what they queue is sent by the
 daemon when it runs. Exit status: 0 success, 1 error, 2 usage.
 
@@ -348,7 +400,8 @@ Implementation-specific (not part of the specification). Every file is
 written atomically: a temporary file in the same directory, `fsync`,
 `rename`, `fsync` of the directory. Files are 0600 and directories 0700,
 owned by the user; anything else is refused at start. A lock
-(`flock` on `<dir>/lock`) keeps a second process out.
+(`flock` on `<dir>/lock`) keeps a second process out. On Windows the same
+with the calls and access control lists of "Operating systems".
 
 ### Node
 
@@ -543,8 +596,11 @@ processes (`tests/e2e/e2e.sh`).
   (`Relay` with limits and retrieval; `relay_store`: its durable storage),
   `storage` (sealed containers, atomic files, node store), `agent` (policy
   engine), `config`, `transport` and `net` (framing, sockets, non-blocking
-  connections, `RelayServer`).
-* `apps/`: `pqsm-node`, `pqsm-relay`.
+  connections, `RelayServer`), `os` (the operating system layer:
+  `os_posix.cpp`, `os_windows.cpp`).
+* `apps/`: `pqsm-node`, `pqsm-relay` (`apps/windows/`: the manifest of the
+  Windows programs).
+* `ci/`: the builds of the workflow (see "Building").
 * `tests/` (ctest):
   * `test_kat`: official known-answer tests (below).
   * `test_wire`, `test_node`, `test_retirement`, `test_security`,
@@ -591,7 +647,10 @@ processes (`tests/e2e/e2e.sh`).
     not acknowledged because of step 11 and retrieved again. The test clock
     (`PQSM_TEST_CLOCK_FILE`, seconds added to the system clock) moves
     days ahead; `pqsm_test_attacker` plays an attacker with a copy of a
-    node's state who rotates its key. `E2E_KEEP=1` keeps the logs.
+    node's state who rotates its key; `pqsm_test_signal` stops the daemons.
+    `E2E_KEEP=1` keeps the logs. On Windows they run in the shell of Git
+    for Windows; `PQSM_E2E_WRAPPER` (e.g. `wine`) runs Windows programs
+    from another system.
   * `demo_inproc`: nodes and a relay in one process.
 * `fuzz/fuzz_receive.cpp`: libFuzzer target over every decoder,
   `Node::receive`, `processBundle`, `processRetirement`, `Relay::handle`

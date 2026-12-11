@@ -2,12 +2,6 @@
 // passphrases and small file helpers. Header-only, used by the programs.
 #pragma once
 
-#include <fcntl.h>
-#include <signal.h>
-#include <sys/stat.h>
-#include <termios.h>
-#include <unistd.h>
-
 #include <atomic>
 #include <cerrno>
 #include <chrono>
@@ -25,6 +19,7 @@
 #include "pqsm/bytes.hpp"
 #include "pqsm/crypto.hpp"
 #include "pqsm/node.hpp"
+#include "pqsm/os.hpp"
 
 namespace pqsm::app {
 
@@ -48,28 +43,28 @@ class Logger {
   }
   void reopen() {
     if (path_.empty()) return;
-    const int fd = ::open(path_.c_str(), O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0600);
-    if (fd < 0) throw std::runtime_error("cannot open log file " + path_ + ": " + std::strerror(errno));
-    if (fd_ >= 0) ::close(fd_);
-    fd_ = fd;
+    os::File f = os::openAppend(path_);
+    std::lock_guard<std::mutex> g(mu_);
+    file_ = std::move(f);
   }
   void log(Level l, const std::string& text) {
     if (l < level_) return;
     static const char* names[] = {"debug", "info", "warn", "error"};
     const std::time_t t = std::time(nullptr);
-    std::tm tm{};
-    gmtime_r(&t, &tm);
+    const std::tm tm = os::utcTime(t);
     char ts[32];
     std::strftime(ts, sizeof ts, "%Y-%m-%dT%H:%M:%SZ", &tm);
-    std::string line = std::string(ts) + " " + names[l] + " " + text + "\n";
-    const int fd = fd_ >= 0 ? fd_ : 2;
-    std::size_t off = 0;
-    while (off < line.size()) {
-      ssize_t k = ::write(fd, line.data() + off, line.size() - off);
-      if (k < 0 && errno == EINTR) continue;
-      if (k <= 0) break;
-      off += static_cast<std::size_t>(k);
+    const std::string line = std::string(ts) + " " + names[l] + " " + text + "\n";
+    std::lock_guard<std::mutex> g(mu_);
+    if (file_.isOpen()) {
+      try {
+        file_.writeAll(line.data(), line.size());
+      } catch (const os::Error&) {
+      }
+      return;
     }
+    std::fwrite(line.data(), 1, line.size(), stderr);
+    std::fflush(stderr);
   }
   void debug(const std::string& t) { log(kDebug, t); }
   void info(const std::string& t) { log(kInfo, t); }
@@ -79,7 +74,8 @@ class Logger {
  private:
   std::string path_;
   Level level_ = kInfo;
-  int fd_ = -1;
+  os::File file_;
+  std::mutex mu_;
 };
 
 // ----------------------------------------------------------------- clock
@@ -121,53 +117,24 @@ inline bool testClock() {
 
 // --------------------------------------------------------------- signals
 
-// SIGINT and SIGTERM stop the daemon cleanly, SIGHUP reopens the log file;
-// all of them wake the event loop through a pipe.
+// The stop request (SIGINT and SIGTERM; on Windows Ctrl+C, Ctrl+Break, the
+// console closing, or os::requestStop) stops the daemon cleanly; the log
+// reopen request (SIGHUP, or os::requestLogReopen) reopens the log file.
+// Both wake the event loop through fd().
 class Signals {
  public:
   static Signals& install() {
     static Signals s;
     return s;
   }
-  int fd() const { return pipe_[0]; }
-  bool stopRequested() const { return stop_.load(); }
-  bool takeHangup() { return hup_.exchange(false); }
-  void drain() {
-    char buf[64];
-    while (::read(pipe_[0], buf, sizeof buf) > 0) {
-    }
-  }
+  os::Socket fd() const { return ev_.fd(); }
+  bool stopRequested() const { return ev_.stopRequested(); }
+  bool takeHangup() { return ev_.takeLogReopen(); }
+  void drain() { ev_.drain(); }
 
  private:
-  Signals() {
-    if (::pipe2(pipe_, O_CLOEXEC | O_NONBLOCK) != 0) throw std::runtime_error("pipe failed");
-    self() = this;
-    struct sigaction sa {};
-    sa.sa_handler = &Signals::handler;
-    sigemptyset(&sa.sa_mask);
-    ::sigaction(SIGINT, &sa, nullptr);
-    ::sigaction(SIGTERM, &sa, nullptr);
-    ::sigaction(SIGHUP, &sa, nullptr);
-    struct sigaction ign {};
-    ign.sa_handler = SIG_IGN;
-    ::sigaction(SIGPIPE, &ign, nullptr);
-  }
-  static Signals*& self() {
-    static Signals* p = nullptr;
-    return p;
-  }
-  static void handler(int sig) {
-    Signals* s = self();
-    if (!s) return;
-    if (sig == SIGHUP) s->hup_.store(true);
-    else s->stop_.store(true);
-    const int saved = errno;
-    char c = 1;
-    [[maybe_unused]] ssize_t k = ::write(s->pipe_[1], &c, 1);
-    errno = saved;
-  }
-  int pipe_[2]{-1, -1};
-  std::atomic<bool> stop_{false}, hup_{false};
+  Signals() : ev_(os::ProcessEvents::install()) {}
+  os::ProcessEvents& ev_;
 };
 
 // ------------------------------------------------------------ passphrase
@@ -175,30 +142,20 @@ class Signals {
 // Reads a whole file (a passphrase or a key file); one trailing newline of
 // a passphrase file is removed.
 inline SecretBytes readSecretFile(const std::string& path) {
-  const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
-  if (fd < 0) throw std::runtime_error("cannot open passphrase file " + path + ": " + std::strerror(errno));
-  struct stat st {};
-  if (::fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
-    ::close(fd);
-    throw std::runtime_error("passphrase file " + path + " is not a regular file");
-  }
-  if (st.st_mode & 077) {
-    ::close(fd);
+  std::optional<os::File> f = os::openRead(path);
+  if (!f) throw std::runtime_error("cannot open passphrase file " + path + ": no such file");
+  if (f->kind() != os::Kind::kRegular) throw std::runtime_error("passphrase file " + path + " is not a regular file");
+  if (f->privacy().open_to_others)
     throw std::runtime_error("passphrase file " + path + " is accessible by others (chmod 600 it)");
-  }
-  if (st.st_size > 4096) {
-    ::close(fd);
-    throw std::runtime_error("passphrase file " + path + " is larger than 4096 bytes");
-  }
-  SecretBytes out(static_cast<std::size_t>(st.st_size));
+  const std::uint64_t size = f->size();
+  if (size > 4096) throw std::runtime_error("passphrase file " + path + " is larger than 4096 bytes");
+  SecretBytes out(static_cast<std::size_t>(size));
   std::size_t off = 0;
   while (off < out.size()) {
-    ssize_t k = ::read(fd, out.data() + off, out.size() - off);
-    if (k < 0 && errno == EINTR) continue;
-    if (k <= 0) break;
-    off += static_cast<std::size_t>(k);
+    const std::size_t k = f->read(out.data() + off, out.size() - off);
+    if (k == 0) break;
+    off += k;
   }
-  ::close(fd);
   if (off != out.size()) throw std::runtime_error("cannot read passphrase file " + path);
   std::size_t n = out.size();
   if (n && out.data()[n - 1] == '\n') --n;
@@ -208,25 +165,7 @@ inline SecretBytes readSecretFile(const std::string& path) {
 }
 
 inline SecretBytes promptPassphrase(const char* prompt) {
-  const int fd = ::open("/dev/tty", O_RDWR | O_CLOEXEC);
-  if (fd < 0)
-    throw std::runtime_error("no passphrase: set passphrase_file in the configuration or PQSM_PASSPHRASE, or run on a terminal");
-  termios old{};
-  const bool tty = ::tcgetattr(fd, &old) == 0;
-  if (tty) {
-    termios t = old;
-    t.c_lflag &= ~static_cast<tcflag_t>(ECHO);
-    ::tcsetattr(fd, TCSAFLUSH, &t);
-  }
-  [[maybe_unused]] ssize_t w = ::write(fd, prompt, std::strlen(prompt));
-  std::string line;
-  char c;
-  while (::read(fd, &c, 1) == 1 && c != '\n') line.push_back(c);
-  if (tty) ::tcsetattr(fd, TCSAFLUSH, &old);
-  w = ::write(fd, "\n", 1);
-  ::close(fd);
-  SecretBytes out(ByteView(reinterpret_cast<const std::uint8_t*>(line.data()), line.size()));
-  cleanse(line.data(), line.size());
+  SecretBytes out = os::readPassphrase(prompt);
   if (out.size() == 0) throw std::runtime_error("empty passphrase");
   return out;
 }

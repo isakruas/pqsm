@@ -2,15 +2,32 @@
 # End-to-end tests with real daemons as processes (pqsm-relay, pqsm-node).
 #   e2e.sh SCENARIO BIN_DIR
 # Scenarios: tcp udp restart rotation revocation exposure relays limit
+# Runs on POSIX systems and, with the shell of Git for Windows, on Windows.
+# PQSM_E2E_WRAPPER (for example "wine") runs Windows programs (BIN/*.exe)
+# from another system.
 set -eu
 SCENARIO=$1
 BIN=$2
-NODE="$BIN/pqsm-node"
-RELAY="$BIN/pqsm-relay"
-ATTACKER="$BIN/pqsm_test_attacker"
 
 T=$(mktemp -d "${TMPDIR:-/tmp}/pqsm-e2e-$SCENARIO-XXXXXX")
 chmod 700 "$T"
+
+# The programs, as commands: through the wrapper when there is one.
+if [ -n "${PQSM_E2E_WRAPPER:-}" ]; then
+  mkdir "$T/bin"
+  for p in pqsm-node pqsm-relay pqsm_test_attacker pqsm_test_signal; do
+    printf '#!/bin/sh\nexec %s "%s" "$@"\n' "$PQSM_E2E_WRAPPER" "$BIN/$p.exe" > "$T/bin/$p"
+    chmod 755 "$T/bin/$p"
+  done
+  BIN="$T/bin"
+fi
+NODE="$BIN/pqsm-node"
+RELAY="$BIN/pqsm-relay"
+ATTACKER="$BIN/pqsm_test_attacker"
+SIGNAL="$BIN/pqsm_test_signal"
+# A path as the programs read it in configuration files and the environment
+# (C:/... in the shell of Git for Windows; arguments are converted by the shell).
+npath() { if command -v cygpath > /dev/null 2>&1; then cygpath -m "$1"; else printf '%s' "$1"; fi; }
 PIDS=""
 cleanup() {
   status=$?
@@ -39,9 +56,13 @@ wait_for() {
 contains() { grep -q -- "$2" "$1"; }
 
 # The test clock: every process adds this many seconds to the system clock.
-export PQSM_TEST_CLOCK_FILE="$T/clock"
+export PQSM_TEST_CLOCK_FILE="$(npath "$T/clock")"
 echo 0 > "$T/clock"
-advance() { echo $(( $(cat "$T/clock") + $1 )) > "$T/clock.new"; mv "$T/clock.new" "$T/clock"; }
+# (On Windows the rename fails while a program has the file open: retry.)
+advance() {
+  echo $(( $(cat "$T/clock") + $1 )) > "$T/clock.new"
+  until mv -f "$T/clock.new" "$T/clock" 2> /dev/null; do sleep 0.05; done
+}
 
 # start_relay [NAME]: a relay listening on 127.0.0.1 (its own addresses are
 # derived from the listeners); sets NAME_TCP and NAME_UDP (default: relay_).
@@ -49,10 +70,10 @@ start_relay() {
   rn=${1:-relay}
   eval "rtcp=\${${rn}_TCP:-0}; rudp=\${${rn}_UDP:-0}"
   cat > "$T/$rn.conf" <<EOF
-state_dir = $T/$rn
+state_dir = $(npath "$T/$rn")
 listen_tcp = 127.0.0.1:$rtcp
 listen_udp = 127.0.0.1:$rudp
-log_file = $T/$rn.log
+log_file = $(npath "$T/$rn.log")
 log_level = debug
 EOF
   rm -f "${T:?}/${rn:?}.ready"
@@ -71,10 +92,10 @@ make_node() {
   printf 'passphrase of %s\n' "$name" > "$T/$name.pass"
   chmod 600 "$T/$name.pass"
   {
-    echo "state_dir = $T/$name"
-    echo "passphrase_file = $T/$name.pass"
+    echo "state_dir = $(npath "$T/$name")"
+    echo "passphrase_file = $(npath "$T/$name.pass")"
     echo "kdf_log2_n = 10"
-    echo "log_file = $T/$name.log"
+    echo "log_file = $(npath "$T/$name.log")"
     echo "log_level = debug"
     echo "suites = 1"
     echo "relay = tcp:127.0.0.1:$relay_TCP"
@@ -94,10 +115,12 @@ start_node() {
   PIDS="$PIDS $!"
   wait_for 30 test -s "$T/$name.ready" || fail "$name did not start"
 }
+# The clean stop, through the process id the daemon wrote in its ready file
+# (SIGTERM on POSIX, the daemon's stop event on Windows).
 stop_node() {
   name=$1
   eval "p=\$PID_$name"
-  kill -TERM "$p"
+  "$SIGNAL" "$(awk '/^pid /{print $2}' "$T/$name.ready")" stop || fail "cannot signal $name"
   wait "$p" || fail "$name did not stop cleanly"
 }
 cli() { name=$1; shift; "$NODE" -c "$T/$name.conf" "$@"; }
@@ -249,9 +272,9 @@ exposure)
   send_and_check bob alice "introduce"
   A0=$(active_id alice)
   # An attacker with a copy of alice's state and passphrase rotates her key.
-  mkdir -p "$T/copy"; chmod 700 "$T/copy"
-  cp -rp "$T/alice" "$T/copy/state"
-  rm -f "$T/copy/state/lock" "$T/copy/state/control.sock"
+  mkdir -p "$T/copy/state"; chmod 700 "$T/copy" "$T/copy/state"
+  # (Not the lock, which Windows does not let anyone read while it is held.)
+  (cd "$T/alice" && tar cf - --exclude=./lock --exclude=./control.sock .) | (cd "$T/copy/state" && tar xpf -)
   "$ATTACKER" "$T/copy/state" "$T/copy/state/presigned" "$T/alice.pass" "$relay_TCP" > "$T/attack.out" || fail "attack"
   # alice's self-check finds the foreign Rotation: Revocation to relays and peers.
   wait_for 60 grep -q "treated as exposed" "$T/alice.log" || fail "no exposure detected"

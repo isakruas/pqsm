@@ -6,6 +6,7 @@
 #include <sstream>
 
 #include "pqsm/crypto.hpp"
+#include "pqsm/os.hpp"
 #include "pqsm/relay.hpp"
 
 namespace pqsm {
@@ -42,8 +43,7 @@ Hash hashOf(ByteView b) {
 }
 std::string timeText(std::uint64_t t) {
   std::time_t tt = static_cast<std::time_t>(t);
-  std::tm tm{};
-  gmtime_r(&tt, &tm);
+  const std::tm tm = os::utcTime(tt);
   char buf[32];
   std::strftime(buf, sizeof buf, "%Y-%m-%dT%H:%M:%SZ", &tm);
   return buf;

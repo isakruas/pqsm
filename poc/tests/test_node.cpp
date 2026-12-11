@@ -927,7 +927,8 @@ TEST("several identity keys of one suite: step 4 selects the key; peer tables an
     Bytes m = alice->send(ContentType::kData, dataContent("c"), w.bundleOf(*alice, s, b1));
     CHECK(accepted(bob->receive(m)));
     Bytes redirected = m;
-    std::copy(b2.begin(), b2.end(), redirected.begin() + 8);
+    CHECK(redirected.size() > 8 + b2.size());
+    if (redirected.size() > 8 + b2.size()) std::copy(b2.begin(), b2.end(), redirected.begin() + 8);
     CHECK(rejected(bob->receive(redirected)));
     CHECK(bob->lastSequence(b2, alice->nodeId(s)) == 2u);
   }

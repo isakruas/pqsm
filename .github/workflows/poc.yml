@@ -1,0 +1,189 @@
+name: "PoC: build, test and release"
+
+# Builds and tests the C++ implementation (poc/) on Linux, macOS and Windows
+# and, for a tag v*, publishes the programs in a GitHub Release.
+#
+# * checks: the full run.sh on Debian (g++ and clang++ with -Werror,
+#   ASan/UBSan, libFuzzer) on x86_64 and arm64.
+# * linux: static programs (musl), which run on any distribution, for every
+#   architecture that both BoringSSL (little-endian only) and Alpine support;
+#   built and tested natively on x86_64 and arm64 runners (i386 on x86_64),
+#   under QEMU for 32-bit ARM and riscv64.
+# * macos: arm64 and x86_64 runners.
+# * windows: x86_64 and arm64 runners, with llvm-mingw (static programs).
+# Every build runs the whole test suite, end-to-end tests included.
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+    paths:
+    - "poc/**"
+    - "LICENSE.md"
+    - ".github/workflows/poc.yml"
+  pull_request:
+    paths:
+    - "poc/**"
+    - ".github/workflows/poc.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  LLVM_MINGW: "20261202"
+  NINJA: "v1.13.2"
+  NASM: "2.16.03"
+
+jobs:
+  checks:
+    name: "checks (debian ${{ matrix.arch }})"
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - { arch: x86_64, runner: ubuntu-latest }
+        - { arch: arm64, runner: ubuntu-24.04-arm }
+    steps:
+    - uses: actions/checkout@v7
+    - name: "run.sh"
+      working-directory: poc
+      env:
+        FUZZ_SECONDS: 120
+      run: ./run.sh
+
+  linux:
+    name: "linux ${{ matrix.arch }}"
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - { arch: x86_64, platform: linux/amd64, runner: ubuntu-latest }
+        - { arch: aarch64, platform: linux/arm64, runner: ubuntu-24.04-arm }
+        - { arch: i386, platform: linux/386, runner: ubuntu-latest }
+        - { arch: armv7, platform: linux/arm/v7, runner: ubuntu-latest, qemu: true }
+        - { arch: armv6, platform: linux/arm/v6, runner: ubuntu-latest, qemu: true }
+        - { arch: riscv64, platform: linux/riscv64, runner: ubuntu-latest, qemu: true }
+    steps:
+    - uses: actions/checkout@v7
+    - name: "QEMU"
+      if: ${{ matrix.qemu }}
+      uses: docker/setup-qemu-action@v4
+    - name: "Build and test"
+      run: poc/ci/build-linux-static.sh ${{ matrix.platform }} build/static
+    - name: "Package"
+      run: |
+        sudo chown -R "$(id -u)" poc/build
+        poc/ci/package.sh pqsm-linux-${{ matrix.arch }} poc/build/static/pqsm dist
+        tar -C dist -czf pqsm-linux-${{ matrix.arch }}.tar.gz pqsm-linux-${{ matrix.arch }}
+    - uses: actions/upload-artifact@v7
+      with:
+        name: pqsm-linux-${{ matrix.arch }}
+        path: pqsm-linux-${{ matrix.arch }}.tar.gz
+        if-no-files-found: error
+
+  macos:
+    name: "macos ${{ matrix.arch }}"
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - { arch: arm64, runner: macos-latest }
+        - { arch: x86_64, runner: macos-15-intel }
+    steps:
+    - uses: actions/checkout@v7
+    - name: "Tools"
+      run: brew install ninja
+    - name: "Build and test"
+      env:
+        CMAKE_ARGS: "-DCMAKE_OSX_DEPLOYMENT_TARGET=12.0"
+        TMPDIR: /tmp
+      run: poc/ci/build-native.sh poc/build/native
+    - name: "Package"
+      run: |
+        poc/ci/package.sh pqsm-macos-${{ matrix.arch }} poc/build/native/pqsm dist
+        tar -C dist -czf pqsm-macos-${{ matrix.arch }}.tar.gz pqsm-macos-${{ matrix.arch }}
+    - uses: actions/upload-artifact@v7
+      with:
+        name: pqsm-macos-${{ matrix.arch }}
+        path: pqsm-macos-${{ matrix.arch }}.tar.gz
+        if-no-files-found: error
+
+  windows:
+    name: "windows ${{ matrix.arch }}"
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - { arch: x86_64, runner: windows-latest, host: x86_64, ninja: ninja-win.zip }
+        - { arch: arm64, runner: windows-11-arm, host: aarch64, ninja: ninja-winarm64.zip }
+    steps:
+    - uses: actions/checkout@v7
+    - name: "Tools: llvm-mingw, ninja, nasm"
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = "Stop"
+        $t = "C:\pqsm-tools"
+        New-Item -ItemType Directory -Force $t | Out-Null
+        $m = "llvm-mingw-$env:LLVM_MINGW-ucrt-${{ matrix.host }}"
+        Invoke-WebRequest "https://github.com/mstorsjo/llvm-mingw/releases/download/$env:LLVM_MINGW/$m.zip" -OutFile "$t\m.zip"
+        Expand-Archive "$t\m.zip" -DestinationPath $t
+        Invoke-WebRequest "https://github.com/ninja-build/ninja/releases/download/$env:NINJA/${{ matrix.ninja }}" -OutFile "$t\n.zip"
+        Expand-Archive "$t\n.zip" -DestinationPath "$t\ninja"
+        "$t\$m\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+        "$t\ninja" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+        if ("${{ matrix.arch }}" -eq "x86_64") {
+          Invoke-WebRequest "https://www.nasm.us/pub/nasm/releasebuilds/$env:NASM/win64/nasm-$env:NASM-win64.zip" -OutFile "$t\nasm.zip"
+          Expand-Archive "$t\nasm.zip" -DestinationPath $t
+          "$t\nasm-$env:NASM" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+        }
+    - name: "Build and test"
+      shell: bash
+      env:
+        CC: clang
+        CXX: clang++
+      run: poc/ci/build-native.sh poc/build/native
+    - name: "Package"
+      shell: bash
+      run: poc/ci/package.sh pqsm-windows-${{ matrix.arch }} poc/build/native/pqsm dist
+    - name: "Archive"
+      shell: pwsh
+      run: Compress-Archive -Path dist\pqsm-windows-${{ matrix.arch }} -DestinationPath pqsm-windows-${{ matrix.arch }}.zip
+    - uses: actions/upload-artifact@v7
+      with:
+        name: pqsm-windows-${{ matrix.arch }}
+        path: pqsm-windows-${{ matrix.arch }}.zip
+        if-no-files-found: error
+
+  release:
+    name: "release"
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [checks, linux, macos, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/download-artifact@v8
+      with:
+        path: artifacts
+        merge-multiple: true
+    - name: "Publish"
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TAG: ${{ github.ref_name }}
+      run: |
+        BSSL=$(cat poc/BORINGSSL_COMMIT)
+        cd artifacts
+        sha256sum pqsm-* > SHA256SUMS
+        gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "PQSM $TAG" \
+          --notes "Programs pqsm-node and pqsm-relay built from ${GITHUB_SHA} (BoringSSL $BSSL). Linux programs are static and run on any distribution. Check the files against SHA256SUMS." \
+          pqsm-* SHA256SUMS

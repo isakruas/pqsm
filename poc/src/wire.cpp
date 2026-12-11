@@ -1,10 +1,9 @@
 #include "pqsm/wire.hpp"
 
-#include <arpa/inet.h>
-
 #include <algorithm>
-
+#include <array>
 #include <cstring>
+#include <optional>
 #include <limits>
 #include <stdexcept>
 
@@ -549,17 +548,128 @@ bool ipv4Text(std::string_view h) {
   }
   return parts == 4;
 }
+
+// The eight 16-bit words of an IPv6 address in any text form of RFC 4291
+// section 2.2 (hexadecimal groups, at most one "::", an IPv4 dotted quad
+// in the last 32 bits); nullopt if it is not one.
+std::optional<std::array<std::uint16_t, 8>> parseIpv6(std::string_view h) {
+  std::array<std::uint16_t, 8> w{};
+  std::size_t n = 0;             // words parsed
+  std::optional<std::size_t> gap;  // position of "::"
+  std::size_t i = 0;
+  if (h.substr(0, 2) == "::") {
+    gap = 0;
+    i = 2;
+    if (i == h.size()) return w;
+  } else if (!h.empty() && h[0] == ':') {
+    return std::nullopt;
+  }
+  for (;;) {
+    // An IPv4 dotted quad ends the address.
+    const std::size_t next_colon = h.find(':', i);
+    const std::string_view part = h.substr(i, next_colon == std::string_view::npos ? std::string_view::npos : next_colon - i);
+    if (next_colon == std::string_view::npos && part.find('.') != std::string_view::npos) {
+      if (n > 6 || !ipv4Text(part)) return std::nullopt;
+      std::uint32_t v = 0;
+      std::size_t j = 0;
+      for (int k = 0; k < 4; ++k) {
+        std::uint32_t b = 0;
+        while (j < part.size() && part[j] != '.') b = b * 10 + static_cast<std::uint32_t>(part[j++] - '0');
+        ++j;
+        v = (v << 8) | b;
+      }
+      w[n++] = static_cast<std::uint16_t>(v >> 16);
+      w[n++] = static_cast<std::uint16_t>(v & 0xFFFF);
+      break;
+    }
+    if (part.empty() || part.size() > 4 || n == 8) return std::nullopt;
+    std::uint16_t v = 0;
+    for (char c : part) {
+      int d;
+      if (c >= '0' && c <= '9') d = c - '0';
+      else if (c >= 'a' && c <= 'f') d = c - 'a' + 10;
+      else if (c >= 'A' && c <= 'F') d = c - 'A' + 10;
+      else return std::nullopt;
+      v = static_cast<std::uint16_t>((v << 4) | d);
+    }
+    w[n++] = v;
+    if (next_colon == std::string_view::npos) break;
+    i = next_colon + 1;
+    if (i < h.size() && h[i] == ':') {
+      if (gap) return std::nullopt;
+      gap = n;
+      ++i;
+      if (i == h.size()) break;
+    } else if (i == h.size()) {
+      return std::nullopt;  // a trailing single ':'
+    }
+  }
+  if (gap) {
+    if (n >= 8) return std::nullopt;  // "::" stands for at least one word
+    std::array<std::uint16_t, 8> out{};
+    for (std::size_t k = 0; k < *gap; ++k) out[k] = w[k];
+    for (std::size_t k = *gap; k < n; ++k) out[8 - (n - k)] = w[k];
+    return out;
+  }
+  if (n != 8) return std::nullopt;
+  return w;
+}
+
+// RFC 5952: lowercase hexadecimal without leading zeros, the longest run
+// of two or more zero words (the first one on a tie) as "::", and the
+// dotted quad for IPv4-mapped (::ffff:a.b.c.d) and IPv4-compatible
+// (::a.b.c.d) addresses, as the C library of Linux writes them.
+std::string formatIpv6(const std::array<std::uint16_t, 8>& w) {
+  std::size_t best = 8, best_len = 0;
+  for (std::size_t i = 0; i < 8;) {
+    if (w[i] != 0) {
+      ++i;
+      continue;
+    }
+    std::size_t j = i;
+    while (j < 8 && w[j] == 0) ++j;
+    if (j - i > best_len) {
+      best = i;
+      best_len = j - i;
+    }
+    i = j;
+  }
+  if (best_len < 2) best = 8;
+  static const char* hexd = "0123456789abcdef";
+  std::string out;
+  for (std::size_t i = 0; i < 8; ++i) {
+    if (i == best) {
+      out += "::";
+      i += best_len - 1;
+      continue;
+    }
+    if (i == 6 && best == 0 && (best_len == 6 || (best_len == 5 && w[5] == 0xFFFF))) {
+      if (out.back() != ':') out += ':';
+      out += std::to_string(w[6] >> 8) + "." + std::to_string(w[6] & 0xFF) + "." + std::to_string(w[7] >> 8) + "." +
+             std::to_string(w[7] & 0xFF);
+      break;
+    }
+    if (!out.empty() && out.back() != ':') out += ':';
+    bool started = false;
+    for (int s = 12; s >= 0; s -= 4) {
+      const unsigned d = (w[i] >> s) & 0xF;
+      if (d || started || s == 0) {
+        out += hexd[d];
+        started = true;
+      }
+    }
+  }
+  return out;
+}
 }  // namespace
 
 std::optional<std::string> hostSyntaxError(std::string_view h) {
   if (h.empty() || h.size() > 255) return "host must be 1 to 255 bytes";
   if (h.find(':') != std::string_view::npos) {
-    in6_addr a{};
-    const std::string z(h);
-    if (::inet_pton(AF_INET6, z.c_str(), &a) != 1) return "not an IPv6 address";
-    char buf[INET6_ADDRSTRLEN];
-    if (!::inet_ntop(AF_INET6, &a, buf, sizeof buf) || z != buf)
-      return "IPv6 address not in the text form of RFC 5952 (expected " + std::string(buf) + ")";
+    const auto words = parseIpv6(h);
+    if (!words) return "not an IPv6 address";
+    const std::string canonical = formatIpv6(*words);
+    if (h != canonical) return "IPv6 address not in the text form of RFC 5952 (expected " + canonical + ")";
     return std::nullopt;
   }
   // A name whose last label is numeric must be an IPv4 address.

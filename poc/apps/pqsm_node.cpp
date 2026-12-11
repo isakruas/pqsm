@@ -5,10 +5,6 @@
 //   pqsm-node [-c CONFIG] <command> ...      (talks to the running daemon,
 //                                             or works on the stored state
 //                                             when no daemon runs)
-#include <poll.h>
-#include <sys/stat.h>
-#include <unistd.h>
-
 #include <algorithm>
 #include <chrono>
 #include <deque>
@@ -23,6 +19,7 @@
 #include "pqsm/config.hpp"
 #include "pqsm/crypto.hpp"
 #include "pqsm/net.hpp"
+#include "pqsm/os.hpp"
 #include "pqsm/storage.hpp"
 
 using namespace pqsm;
@@ -56,7 +53,8 @@ constexpr const char* kUsage =
     "  revoke NODEID                 revoke a key (uses the pre-signed Revocation if needed)\n"
     "  check                         fetch own Node Identifiers at the relays of each key\n"
     "\n"
-    "CONFIG defaults to $PQSM_NODE_CONFIG, then ~/.config/pqsm/node.conf.\n";
+    "CONFIG defaults to $PQSM_NODE_CONFIG, then ~/.config/pqsm/node.conf\n"
+    "(on Windows %APPDATA%\\pqsm\\node.conf).\n";
 
 struct UsageError : std::runtime_error {
   using std::runtime_error::runtime_error;
@@ -64,8 +62,7 @@ struct UsageError : std::runtime_error {
 
 std::string defaultConfig() {
   if (const char* e = std::getenv("PQSM_NODE_CONFIG"); e && *e) return e;
-  const char* home = std::getenv("HOME");
-  return std::string(home ? home : ".") + "/.config/pqsm/node.conf";
+  return os::defaultNodeConfig();
 }
 
 std::string hex(const NodeId& n) { return toHex(view(n)); }
@@ -323,7 +320,7 @@ class NodeApp {
   std::unique_ptr<Agent> agent_;
   std::map<LinkId, Link> links_;
   std::map<int, net::UdpSocket> udp_;  // by address family
-  std::map<int, Client> clients_;
+  std::map<os::Socket, Client> clients_;
 };
 
 void NodeApp::closeLink(const LinkId& id, const std::string& why, bool penalty) {
@@ -434,8 +431,7 @@ void NodeApp::deliverInbox() {
     char name[32];
     std::snprintf(name, sizeof name, "%016llx", static_cast<unsigned long long>(it.id));
     std::time_t tt = static_cast<std::time_t>(it.received_at);
-    std::tm tm{};
-    gmtime_r(&tt, &tm);
+    const std::tm tm = os::utcTime(tt);
     char ts[32];
     std::strftime(ts, sizeof ts, "%Y-%m-%dT%H:%M:%SZ", &tm);
     const std::string meta = "from " + hex(it.sender) + "\nto " + hex(it.receiver) + "\nsuite 0x0" +
@@ -469,7 +465,7 @@ void NodeApp::serveClient(Client& c) {
 int NodeApp::run(const std::string& ready_file) {
   app::Signals& sig = app::Signals::install();
   open();
-  net::Fd control = net::listenUnix(controlPath());
+  net::Fd control = net::listenLocal(controlPath());
   log_.info("pqsm-node running; state " + cfg_.state_dir);
   for (Suite s : cfg_.agent.suites)
     for (const NodeId& k : agent_->node().ownNodeIds(s))
@@ -477,7 +473,7 @@ int NodeApp::run(const std::string& ready_file) {
         log_.info("identity key " + hex(k) + " (suite 0x0" + std::to_string(u8(s)) + "), " +
                   std::to_string(agent_->node().relayList(k).size()) + " relay(s) in its list");
   if (!ready_file.empty()) {
-    const std::string text = "pid " + std::to_string(::getpid()) + "\ncontrol " + controlPath() + "\n";
+    const std::string text = "pid " + std::to_string(os::processId()) + "\ncontrol " + controlPath() + "\n";
     std::filesystem::path p(ready_file);
     st::writeFileAtomic(p.parent_path().empty() ? "." : p.parent_path().string(), p.filename().string(),
                         ByteView(reinterpret_cast<const std::uint8_t*>(text.data()), text.size()));
@@ -496,29 +492,30 @@ int NodeApp::run(const std::string& ready_file) {
       logEvents();
 
       // Wait.
-      std::vector<pollfd> pfds;
+      std::vector<os::PollFd> pfds;
       std::vector<LinkId> link_names;
       for (auto& [id, l] : links_) {
         if (!l.conn) continue;
-        short ev = POLLIN;
-        if (l.conn->connecting || l.conn->queuedOutput()) ev |= POLLOUT;
+        short ev = os::kPollIn;
+        if (l.conn->connecting || l.conn->queuedOutput()) ev |= os::kPollOut;
         pfds.push_back({l.conn->fd(), ev, 0});
         link_names.push_back(id);
       }
       const std::size_t ctl_index = pfds.size();
-      pfds.push_back({control.get(), POLLIN, 0});
-      std::vector<int> client_fds;
+      pfds.push_back({control.get(), os::kPollIn, 0});
+      std::vector<os::Socket> client_fds;
       for (auto& [fd, c] : clients_) {
-        pfds.push_back({fd, static_cast<short>(POLLIN | (c.conn->queuedOutput() ? POLLOUT : 0)), 0});
+        pfds.push_back({fd, static_cast<short>(os::kPollIn | (c.conn->queuedOutput() ? os::kPollOut : 0)), 0});
         client_fds.push_back(fd);
       }
-      pfds.push_back({sig.fd(), POLLIN, 0});
+      pfds.push_back({sig.fd(), os::kPollIn, 0});
       int timeout = cap_ms;
       if (auto d = agent_->nextDeadline()) {
         const std::uint64_t now = clock_();
         timeout = *d <= now ? 0 : static_cast<int>(std::min<std::uint64_t>(cap_ms, (*d - now) * 1000));
       }
-      if (::poll(pfds.data(), pfds.size(), timeout) < 0 && errno != EINTR) throw std::runtime_error("poll failed");
+      if (os::poll(pfds.data(), pfds.size(), timeout) < 0)
+        throw std::runtime_error("poll failed: " + os::errorText(os::socketError()));
       sig.drain();
 
       for (std::size_t i = 0; i < link_names.size(); ++i) {
@@ -529,9 +526,9 @@ int NodeApp::run(const std::string& ready_file) {
         Link& l = lit->second;
         if (!l.conn) continue;
         if (l.conn->connecting) {
-          if (!(pfds[i].revents & (POLLOUT | POLLERR | POLLHUP))) continue;
+          if (!(pfds[i].revents & (os::kPollOut | os::kPollErr | os::kPollHup))) continue;
           if (const int e = net::connectResult(l.conn->fd())) {
-            closeLink(name, std::string("connect failed: ") + std::strerror(e));
+            closeLink(name, "connect failed: " + os::errorText(e));
             continue;
           }
           l.conn->connecting = false;
@@ -543,7 +540,7 @@ int NodeApp::run(const std::string& ready_file) {
         }
         bool open_ok = true;
         try {
-          if (pfds[i].revents & (POLLIN | POLLHUP | POLLERR)) {
+          if (pfds[i].revents & (os::kPollIn | os::kPollHup | os::kPollErr)) {
             open_ok = l.conn->readSome();
             l.last_activity = std::chrono::steady_clock::now();
             while (auto m = l.conn->next()) {
@@ -559,12 +556,12 @@ int NodeApp::run(const std::string& ready_file) {
         }
         if (!open_ok) closeLink(name, "closed by the relay or a protocol error");
       }
-      if (pfds[ctl_index].revents & POLLIN) {
+      if (pfds[ctl_index].revents & os::kPollIn) {
         for (;;) {
-          const int fd = ::accept4(control.get(), nullptr, nullptr, SOCK_CLOEXEC);
-          if (fd < 0) break;
+          const os::Socket fd = os::acceptSocket(control.get(), nullptr, nullptr);
+          if (fd == os::kInvalidSocket) break;
           net::Fd f(fd);
-          if (net::peerUid(fd) != static_cast<long>(::getuid())) {
+          if (!os::peerIsSameUser(fd)) {
             log_.warn("control connection from another user refused");
             continue;
           }
@@ -573,13 +570,13 @@ int NodeApp::run(const std::string& ready_file) {
         }
       }
       for (std::size_t k = 0; k < client_fds.size(); ++k) {
-        const pollfd& p = pfds[ctl_index + 1 + k];
+        const os::PollFd& p = pfds[ctl_index + 1 + k];
         auto it = clients_.find(client_fds[k]);
         if (it == clients_.end()) continue;
         Client& c = it->second;
         bool keep = true;
         try {
-          if (p.revents & (POLLIN | POLLHUP | POLLERR)) {
+          if (p.revents & (os::kPollIn | os::kPollHup | os::kPollErr)) {
             keep = c.conn->readSome();
             serveClient(c);
           }
@@ -618,7 +615,7 @@ int NodeApp::run(const std::string& ready_file) {
   logEvents();
   links_.clear();
   control.reset();
-  ::unlink(controlPath().c_str());
+  os::removeLocal(controlPath());
   return rc;
 }
 
@@ -628,7 +625,7 @@ std::optional<std::pair<bool, std::string>> callDaemon(const std::string& sock, 
                                                        ByteView payload) {
   net::Fd fd;
   try {
-    fd = net::connectUnix(sock);
+    fd = net::connectLocal(sock);
   } catch (const std::exception&) {
     return std::nullopt;
   }
@@ -644,9 +641,8 @@ Bytes readInput(const std::string& path) {
     Bytes b;
     std::uint8_t buf[65536];
     for (;;) {
-      ssize_t k = ::read(0, buf, sizeof buf);
-      if (k < 0 && errno == EINTR) continue;
-      if (k <= 0) break;
+      const std::size_t k = std::fread(buf, 1, sizeof buf, stdin);
+      if (k == 0) break;
       b.insert(b.end(), buf, buf + k);
       if (b.size() > (1u << 30)) throw std::runtime_error("input too large");
     }
@@ -700,6 +696,7 @@ int receive(const std::string& inbox, const std::string& dir, std::uint64_t wait
 }
 
 int mainImpl(int argc, char** argv) {
+  os::setBinaryStdio();
   std::vector<std::string> args(argv + 1, argv + argc);
   std::string cfg_path = defaultConfig();
   if (args.size() >= 2 && (args[0] == "-c" || args[0] == "--config")) {

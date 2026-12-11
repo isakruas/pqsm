@@ -1,12 +1,9 @@
 #include "pqsm/relay_store.hpp"
 
-#include <sys/stat.h>
-#include <unistd.h>
-
-#include <cerrno>
 #include <cstring>
 
 #include "pqsm/crypto.hpp"
+#include "pqsm/os.hpp"
 
 namespace pqsm {
 
@@ -73,18 +70,25 @@ std::string getString(Reader& r) {
   return std::string(v.begin(), v.end());
 }
 
-void removeTree(const std::string& path) {
-  for (const std::string& n : storage::listDir(path)) {
-    const std::string p = joinPath(path, n);
-    if (::unlink(p.c_str()) != 0 && errno != ENOENT)
-      throw StorageError(ErrorKind::kIo, "unlink " + p + ": " + std::strerror(errno));
+bool exists(const std::string& path) {
+  try {
+    return os::pathKind(path) != os::Kind::kNone;
+  } catch (const os::Error& e) {
+    throw StorageError(ErrorKind::kIo, e.what());
   }
-  if (::rmdir(path.c_str()) != 0 && errno != ENOENT)
-    throw StorageError(ErrorKind::kIo, "rmdir " + path + ": " + std::strerror(errno));
+}
+
+void removeTree(const std::string& path) {
+  try {
+    for (const std::string& n : storage::listDir(path)) os::removeFile(joinPath(path, n));
+    os::removeDir(path);
+  } catch (const os::Error& e) {
+    throw StorageError(ErrorKind::kIo, e.what());
+  }
 }
 
 std::string parentOf(const std::string& path) {
-  auto pos = path.find_last_of('/');
+  auto pos = path.find_last_of("/\\");
   return pos == std::string::npos ? "." : (pos == 0 ? "/" : path.substr(0, pos));
 }
 
@@ -141,8 +145,7 @@ std::string RelayFileStore::nodeDir(Suite s, const NodeId& n) const {
 }
 
 void RelayFileStore::ensureDir(const std::string& path) {
-  struct stat st {};
-  if (::lstat(path.c_str(), &st) == 0) return;
+  if (exists(path)) return;
   storage::ensurePrivateDir(path);
   storage::syncDir(parentOf(path));  // the new directory entry is durable
 }
@@ -182,8 +185,7 @@ void RelayFileStore::eraseOneTime(Suite s, const NodeId& n, std::uint32_t prekey
 
 void RelayFileStore::eraseEntry(Suite s, const NodeId& n) {
   const std::string d = nodeDir(s, n);
-  struct stat st {};
-  if (::lstat(d.c_str(), &st) != 0) return;
+  if (!exists(d)) return;
   removeTree(d);
   storage::syncDir(parentOf(d));
 }

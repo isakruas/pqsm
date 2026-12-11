@@ -2,15 +2,13 @@
 // commits, crash between write and rename, wrong passphrase, corrupted,
 // downgraded and rolled back files, permissions, the lock, and the relay's
 // record store.
-#include <sys/stat.h>
-#include <unistd.h>
-
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 
 #include "fixture.hpp"
 #include "pqsm/crypto.hpp"
+#include "pqsm/os.hpp"
 #include "pqsm/relay_store.hpp"
 #include "pqsm/storage.hpp"
 
@@ -25,9 +23,7 @@ namespace {
 struct TempDir {
   std::string path;
   TempDir() {
-    std::string tmpl = (fs::temp_directory_path() / "pqsm-test-XXXXXX").string();
-    if (!::mkdtemp(tmpl.data())) throw std::runtime_error("mkdtemp failed");
-    path = tmpl;
+    path = os::makeTempDir("pqsm-test");
   }
   ~TempDir() {
     std::error_code ec;
@@ -56,10 +52,10 @@ void writeAll(const std::string& p, ByteView b) {
   std::ofstream out(p, std::ios::binary | std::ios::trunc);
   out.write(reinterpret_cast<const char*>(b.data()), static_cast<std::streamsize>(b.size()));
 }
-mode_t modeOf(const std::string& p) {
-  struct stat st {};
-  ::stat(p.c_str(), &st);
-  return st.st_mode & 0777;
+// Owned by the user and accessible by nobody else (mode 0700/0600 on POSIX).
+bool isPrivate(const std::string& p) {
+  const os::Privacy v = os::privacyOf(p);
+  return v.owned_by_user && !v.open_to_others;
 }
 
 NodeStore::Paths pathsIn(const TempDir& t) { return {t / "state", t / "presigned"}; }
@@ -140,9 +136,9 @@ TEST("node store: commit and load; files 0600 in 0700 directories; pre-signed da
     s.commit(bv("s2"));
     CHECK(s.generation() == 2);
   }
-  CHECK(modeOf(t / "state") == 0700 && modeOf(t / "presigned") == 0700);
-  CHECK(modeOf(t / "state/node.state") == 0600 && modeOf(t / "state/node.anchor") == 0600);
-  CHECK(modeOf(t / "presigned/revocations") == 0600);
+  CHECK(isPrivate(t / "state") && isPrivate(t / "presigned"));
+  CHECK(isPrivate(t / "state/node.state") && isPrivate(t / "state/node.anchor"));
+  CHECK(isPrivate(t / "presigned/revocations"));
   CHECK(!fs::exists(t / "state/revocations"));
   NodeStore s = NodeStore::open(pathsIn(t), bv(kPass));
   NodeStore::Loaded l = s.load();
@@ -254,12 +250,12 @@ TEST("node store: a crash between write and rename keeps the previous state; aft
 TEST("files: readable by others or in a directory open to others is refused") {
   TempDir t;
   { fresh(t); }
-  ::chmod((t / "state/node.state").c_str(), 0644);
+  os::setOpenToOthers(t / "state/node.state", true);
   CHECK(kindOf([&] { NodeStore::open(pathsIn(t), bv(kPass)); }) == ErrorKind::kPermissions);
-  ::chmod((t / "state/node.state").c_str(), 0600);
-  ::chmod((t / "state").c_str(), 0755);
+  os::setOpenToOthers(t / "state/node.state", false);
+  os::setOpenToOthers(t / "state", true);
   CHECK(kindOf([&] { NodeStore::open(pathsIn(t), bv(kPass)); }) == ErrorKind::kPermissions);
-  ::chmod((t / "state").c_str(), 0700);
+  os::setOpenToOthers(t / "state", false);
   CHECK(kindOf([&] { NodeStore::open(pathsIn(t), bv(kPass)).load(); }) == static_cast<ErrorKind>(-1));
 }
 
@@ -299,7 +295,7 @@ TEST("relay store: everything a relay stores survives a restart") {
     CHECK(!relay.handle(rotation).rejected);
     CHECK(relay.storedOneTimePrekeys(s, bob->nodeId(s)) == 2);
   }
-  CHECK(modeOf(t / "relay") == 0700);
+  CHECK(isPrivate(t / "relay"));
   RelayFileStore store(t / "relay", false);
   Relay relay(rw.clock(), SuiteSet::all(), RelayOptions{});
   store.load(relay);
@@ -358,7 +354,7 @@ TEST("relay store: a corrupted record is refused; an unexpected file is refused"
     CHECK(relay.storedPrekeyRecords(s, bob->nodeId(s)) == 2);
   }
   writeAll(t / "relay/nodes/unexpected", bv("x"));
-  ::chmod((t / "relay/nodes/unexpected").c_str(), 0600);
+  os::setOpenToOthers(t / "relay/nodes/unexpected", false);
   RelayFileStore store(t / "relay", false);
   Relay relay(rw.clock());
   CHECK(kindOf([&] { store.load(relay); }) == ErrorKind::kCorrupted);
